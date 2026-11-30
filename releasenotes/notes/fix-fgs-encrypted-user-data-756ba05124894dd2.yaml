@@ -1,4 +1,4 @@
 ---
 fixes:
   - |
-    **[FGS]** Fix permanent diff for attribute `encrypted_user_data` in ``resource/opentelekomcloud_fgs_function_v2`` (`# <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/>`_)
+    **[FGS]** Fix permanent diff for attribute `encrypted_user_data` in ``resource/opentelekomcloud_fgs_function_v2`` (`#3659 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3659>`_)
