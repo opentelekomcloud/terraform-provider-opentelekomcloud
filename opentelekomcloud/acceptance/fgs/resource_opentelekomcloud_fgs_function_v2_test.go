@@ -395,6 +395,10 @@ resource "opentelekomcloud_fgs_function_v2" "test" {
   code_type   = "inline"
   func_code   = "aW1wb3J0IGpzb24KZGVmIGhhbmRsZXIgKGV2ZW50LCBjb250ZXh0KToKICAgIG91dHB1dCA9ICdIZWxsbyBtZXNzYWdlOiAnICsganNvbi5kdW1wcyhldmVudCkKICAgIHJldHVybiBvdXRwdXQ="
 
+  encrypted_user_data = jsonencode({
+    "ENCRYPTED" : "secret",
+  })
+
   network_controller {
     disable_public_network = true
 
@@ -442,6 +446,10 @@ resource "opentelekomcloud_fgs_function_v2" "test" {
   agency      = "fg_agency"
   vpc_id      = data.opentelekomcloud_vpc_subnet_v1.shared_subnet.vpc_id
   network_id  = data.opentelekomcloud_vpc_subnet_v1.shared_subnet.network_id
+
+  encrypted_user_data = jsonencode({
+    "ENCRYPTED" : "secret-update",
+  })
 
   network_controller {
     disable_public_network = false

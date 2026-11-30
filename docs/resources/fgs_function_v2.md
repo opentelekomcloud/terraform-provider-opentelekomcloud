@@ -547,7 +547,7 @@ $ terraform import opentelekomcloud_fgs_function_v2.test <id>
 
 Note that the imported state may not be identical to your resource definition, due to the attribute missing from the
 API response. The missing attributes are:
-`app`, `func_code`, `agency`, `tags"`.
+`app`, `func_code`, `agency`, `tags`, `encrypted_user_data`.
 It is generally recommended running `terraform plan` after importing a function.
 You can then decide if changes should be applied to the function, or the resource definition should be updated to align
 with the function. Also you can ignore changes as below.
@@ -556,7 +556,7 @@ with the function. Also you can ignore changes as below.
 resource "opentelekomcloud_fgs_function_v2" "test" {
   lifecycle {
     ignore_changes = [
-      app, func_code, agency, tags,
+      app, func_code, agency, tags, encrypted_user_data,
     ]
   }
 }
