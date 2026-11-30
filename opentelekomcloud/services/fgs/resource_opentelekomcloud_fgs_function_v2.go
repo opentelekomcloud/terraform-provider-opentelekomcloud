@@ -2,6 +2,7 @@ package fgs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"regexp"
@@ -731,6 +732,22 @@ func setFgsFunctionApp(d *schema.ResourceData, app string) error {
 	return nil
 }
 
+// The API masks encrypted_user_data values (returns `{"KEY":""}`), so only the key set can be compared.
+// The local value is kept while keys match, otherwise the remote value is set to show the drift.
+func setFgsFunctionEncryptedUserData(d *schema.ResourceData, remote string) error {
+	local := d.Get("encrypted_user_data").(string)
+	var l, r map[string]interface{}
+	if json.Unmarshal([]byte(local), &l) != nil || json.Unmarshal([]byte(remote), &r) != nil || len(l) != len(r) {
+		return d.Set("encrypted_user_data", remote)
+	}
+	for k := range l {
+		if _, ok := r[k]; !ok {
+			return d.Set("encrypted_user_data", remote)
+		}
+	}
+	return nil
+}
+
 func setFgsFunctionLtsTags(d *schema.ResourceData, tags map[string]string) error {
 	if _, ok := d.GetOk("lts_custom_tag"); ok {
 		m := make(map[string]interface{}, len(tags))
@@ -964,7 +981,7 @@ func resourceFgsFunctionV2Read(ctx context.Context, d *schema.ResourceData, meta
 		d.Set("runtime", f.Runtime),
 		d.Set("timeout", f.Timeout),
 		d.Set("user_data", f.UserData),
-		d.Set("encrypted_user_data", f.EncryptedUserData),
+		setFgsFunctionEncryptedUserData(d, f.EncryptedUserData),
 		d.Set("version", f.Version),
 		d.Set("urn", functionUrn),
 		d.Set("app_agency", f.AppXrole),
