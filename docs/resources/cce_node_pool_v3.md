@@ -125,6 +125,58 @@ resource "opentelekomcloud_cce_node_pool_v3" "node_pool" {
 }
 ```
 
+### Node pool with extension scale groups
+
+Extension scale groups allow a node pool to use additional flavors or availability zones when scaling.
+
+```hcl
+variable "cluster_id" {}
+variable "ssh_key" {}
+variable "availability_zone" {}
+
+resource "opentelekomcloud_cce_node_pool_v3" "node_pool" {
+  cluster_id         = var.cluster_id
+  name               = "opentelekomcloud-cce-node-pool"
+  os                 = "HCE OS 2.0"
+  flavor             = "s2.large.2"
+  initial_node_count = 1
+  availability_zone  = var.availability_zone
+  key_pair           = var.ssh_key
+
+  scale_enable   = true
+  min_node_count = 1
+  max_node_count = 10
+
+  root_volume {
+    size       = 40
+    volumetype = "SSD"
+  }
+
+  data_volumes {
+    size       = 100
+    volumetype = "SSD"
+  }
+
+  extension_scale_groups {
+    metadata {
+      name = "extra-flavor"
+    }
+
+    spec {
+      flavor = "s2.xlarge.2"
+      az     = var.availability_zone
+
+      autoscaling {
+        enable             = true
+        extension_priority = 1
+        min_node_count     = 1
+        max_node_count     = 5
+      }
+    }
+  }
+}
+```
+
 ## Argument Reference
 The following arguments are supported:
 
@@ -197,6 +249,23 @@ the AZ based on the AZ sequence. For more details see
   the rules of the port on which CCE running depends.
 
 * `priority` - (Optional, Int) Weight of a node pool. A node pool with a higher weight has a higher priority during scaling.
+
+* `extension_scale_groups` - (Optional, List) Configuration of additional scaling groups whose node flavor or
+  availability zone differs from the default node template. The order of groups is preserved in Terraform state.
+  * `metadata` - (Optional, List) Basic information about the extended scaling group.
+    * `name` - (Required, String) Name of the extended scaling group. The name cannot be `default`.
+    * `uid` - (Computed, String) Server-generated ID of the extended scaling group.
+  * `spec` - (Optional, List) Configuration that differs from the default scaling group.
+    * `flavor` - (Optional, String) Node flavor used by the extended scaling group.
+    * `az` - (Optional, String) Availability zone. If omitted, the default scaling group availability zone is used.
+    * `capacity_reservation_specification` - (Optional, List) Capacity reservation configuration.
+      * `id` - (Optional, String) ID of the private pool. This is required when `preference` is `targeted`.
+      * `preference` - (Optional, String) Capacity reservation preference. Supported values are `none` and `targeted`.
+    * `autoscaling` - (Optional, List) Autoscaling configuration for the extended scaling group.
+      * `enable` - (Optional, Bool) Whether autoscaling is enabled for this scaling group.
+      * `extension_priority` - (Optional, Int) Scaling group priority. A larger value indicates a higher priority.
+      * `min_node_count` - (Optional, Int) Minimum number of nodes retained during autoscaling.
+      * `max_node_count` - (Optional, Int) Maximum number of nodes retained during autoscaling.
 
 * `user_tags` - (Optional, Map) Tag of a VM, key/value pair format.
 

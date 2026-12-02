@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    **[CCE]** Add ``extension_scale_groups`` support to ``resource/opentelekomcloud_cce_node_pool_v3``
+    (`#3663 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3663>`_)

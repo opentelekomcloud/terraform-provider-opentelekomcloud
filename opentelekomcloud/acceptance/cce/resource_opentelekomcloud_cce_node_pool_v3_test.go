@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"math/rand/v2"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -51,6 +53,11 @@ func TestAccCCENodePoolsV3_basic(t *testing.T) {
 	quotas.BookMany(t, qts)
 	shared.BookCluster(t)
 
+	extensionAZ, err := selectCCENodePoolExtensionAZ(env.OS_AVAILABILITY_ZONE, env.OS_AVAILABILITY_ZONE_2)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	initialPreInstallScript := "#!/bin/bash\necho 'Initial preinstall script'"
 	initialPostInstallScript := "#!/bin/bash\necho 'Initial postinstall script'"
 	updatedPreInstallScript := "#!/bin/bash\necho 'Updated preinstall script'"
@@ -67,7 +74,7 @@ func TestAccCCENodePoolsV3_basic(t *testing.T) {
 		CheckDestroy:      rc.CheckResourceDestroy(),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCCENodePoolV3Basic(initialPreInstall, initialPostInstall),
+				Config: testAccCCENodePoolV3Basic(initialPreInstall, initialPostInstall, extensionAZ),
 				Check: resource.ComposeTestCheckFunc(
 					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(nodePoolResourceName, "name", "opentelekomcloud-cce-node-pool"),
@@ -81,15 +88,21 @@ func TestAccCCENodePoolsV3_basic(t *testing.T) {
 					resource.TestCheckResourceAttr(nodePoolResourceName, "taints.0.key", "example.com/node"),
 					resource.TestCheckResourceAttr(nodePoolResourceName, "taints.0.value", "infra"),
 					resource.TestCheckResourceAttr(nodePoolResourceName, "taints.0.effect", "NoSchedule"),
+					resource.TestCheckResourceAttr(nodePoolResourceName, "extension_scale_groups.#", "1"),
+					resource.TestCheckResourceAttr(nodePoolResourceName, "extension_scale_groups.0.metadata.0.name", "extra-group"),
+					resource.TestCheckResourceAttrSet(nodePoolResourceName, "extension_scale_groups.0.metadata.0.uid"),
+					resource.TestCheckResourceAttr(nodePoolResourceName, "extension_scale_groups.0.spec.0.flavor", "s2.xlarge.2"),
+					resource.TestCheckResourceAttr(nodePoolResourceName, "extension_scale_groups.0.spec.0.az", extensionAZ),
+					resource.TestCheckResourceAttr(nodePoolResourceName, "extension_scale_groups.0.spec.0.autoscaling.0.enable", "false"),
 				),
 			},
 			{
-				Config:             testAccCCENodePoolV3Basic(initialPreInstall, initialPostInstall),
+				Config:             testAccCCENodePoolV3Basic(initialPreInstall, initialPostInstall, extensionAZ),
 				PlanOnly:           true,
 				ExpectNonEmptyPlan: false,
 			},
 			{
-				Config: testAccCCENodePoolV3Update(updatedPreInstall, updatedPostInstall),
+				Config: testAccCCENodePoolV3Update(updatedPreInstall, updatedPostInstall, extensionAZ),
 				Check: resource.ComposeTestCheckFunc(
 					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(nodePoolResourceName, "initial_node_count", "2"),
@@ -101,6 +114,12 @@ func TestAccCCENodePoolsV3_basic(t *testing.T) {
 					resource.TestCheckResourceAttr(nodePoolResourceName, "taints.0.key", "example-updated.com/node"),
 					resource.TestCheckResourceAttr(nodePoolResourceName, "taints.0.value", "infra"),
 					resource.TestCheckResourceAttr(nodePoolResourceName, "taints.0.effect", "NoExecute"),
+					resource.TestCheckResourceAttr(nodePoolResourceName, "extension_scale_groups.0.metadata.0.name", "extra-group"),
+					resource.TestCheckResourceAttrSet(nodePoolResourceName, "extension_scale_groups.0.metadata.0.uid"),
+					resource.TestCheckResourceAttr(nodePoolResourceName, "extension_scale_groups.0.spec.0.az", extensionAZ),
+					resource.TestCheckResourceAttr(nodePoolResourceName, "extension_scale_groups.0.spec.0.autoscaling.0.enable", "true"),
+					resource.TestCheckResourceAttr(nodePoolResourceName, "extension_scale_groups.0.spec.0.autoscaling.0.extension_priority", "2"),
+					resource.TestCheckResourceAttr(nodePoolResourceName, "extension_scale_groups.0.spec.0.autoscaling.0.max_node_count", "5"),
 				),
 			},
 			{
@@ -115,12 +134,12 @@ func TestAccCCENodePoolsV3_basic(t *testing.T) {
 				},
 			},
 			{
-				Config:             testAccCCENodePoolV3Update(updatedPreInstall, updatedPostInstall),
+				Config:             testAccCCENodePoolV3Update(updatedPreInstall, updatedPostInstall, extensionAZ),
 				PlanOnly:           true,
 				ExpectNonEmptyPlan: false,
 			},
 			{
-				Config: testAccCCENodePoolV3Basic(initialPreInstall, initialPostInstall),
+				Config: testAccCCENodePoolV3Basic(initialPreInstall, initialPostInstall, extensionAZ),
 				Check: resource.ComposeTestCheckFunc(
 					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(nodePoolResourceName, "scale_enable", "false"),
@@ -380,7 +399,60 @@ func TestAccCCENodePoolsV3HostnameConfig(t *testing.T) {
 	})
 }
 
-func testAccCCENodePoolV3Basic(preinstall, postinstall string) string {
+func selectCCENodePoolExtensionAZ(primary, secondary string) (string, error) {
+	if secondary != "" {
+		if secondary == primary {
+			return "", fmt.Errorf("OS_AVAILABILITY_ZONE_2 must differ from OS_AVAILABILITY_ZONE (%q)", primary)
+		}
+		return secondary, nil
+	}
+
+	if len(primary) < 2 || primary[len(primary)-1] < '0' || primary[len(primary)-1] > '9' {
+		return "", fmt.Errorf("set OS_AVAILABILITY_ZONE_2 when OS_AVAILABILITY_ZONE (%q) does not end in a digit", primary)
+	}
+
+	prefix, suffix := primary[:len(primary)-1], primary[len(primary)-1]
+	var candidates []string
+	for digit := byte('1'); digit <= '3'; digit++ {
+		if digit != suffix {
+			candidates = append(candidates, prefix+string(digit))
+		}
+	}
+	return candidates[rand.IntN(len(candidates))], nil
+}
+
+func TestSelectCCENodePoolExtensionAZ(t *testing.T) {
+	tests := []struct {
+		name      string
+		primary   string
+		secondary string
+		allowed   []string
+	}{
+		{name: "explicit", primary: "eu-de-01", secondary: "eu-de-04", allowed: []string{"eu-de-04"}},
+		{name: "fallback from 1", primary: "eu-de-01", allowed: []string{"eu-de-02", "eu-de-03"}},
+		{name: "fallback from 2", primary: "eu-de-02", allowed: []string{"eu-de-01", "eu-de-03"}},
+		{name: "fallback from 3", primary: "eu-de-03", allowed: []string{"eu-de-01", "eu-de-02"}},
+		{name: "same zone", primary: "eu-de-01", secondary: "eu-de-01"},
+		{name: "missing primary"},
+		{name: "non-numeric suffix", primary: "random"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := selectCCENodePoolExtensionAZ(tt.primary, tt.secondary)
+			if len(tt.allowed) == 0 {
+				if err == nil {
+					t.Fatalf("expected an error, got AZ %q", got)
+				}
+				return
+			}
+			if err != nil || !slices.Contains(tt.allowed, got) {
+				t.Fatalf("got AZ %q and error %v, want one of %v", got, err, tt.allowed)
+			}
+		})
+	}
+}
+
+func testAccCCENodePoolV3Basic(preinstall, postinstall, extensionAZ string) string {
 	return fmt.Sprintf(`
 %s
 
@@ -424,7 +496,24 @@ resource "opentelekomcloud_cce_node_pool_v3" "node_pool" {
     value  = "infra"
     effect = "NoSchedule"
   }
-}`, shared.DataSourceCluster, env.OS_AVAILABILITY_ZONE, env.OS_KEYPAIR_NAME, preinstall, postinstall)
+
+  extension_scale_groups {
+    metadata {
+      name = "extra-group"
+    }
+    spec {
+      flavor = "s2.xlarge.2"
+      az     = "%s"
+      autoscaling {
+        enable             = false
+        extension_priority = 1
+        min_node_count     = 1
+        max_node_count     = 3
+      }
+    }
+  }
+}`, shared.DataSourceCluster, env.OS_AVAILABILITY_ZONE, env.OS_KEYPAIR_NAME, preinstall, postinstall,
+		extensionAZ)
 }
 
 func testAccCCENodePoolV3HostnameConfig(clusterId string) string {
@@ -452,7 +541,7 @@ resource "opentelekomcloud_cce_node_pool_v3" "node_pool" {
 }`, clusterId, env.OS_AVAILABILITY_ZONE, env.OS_KEYPAIR_NAME)
 }
 
-func testAccCCENodePoolV3Update(preinstall, postinstall string) string {
+func testAccCCENodePoolV3Update(preinstall, postinstall, extensionAZ string) string {
 	return fmt.Sprintf(`
 %s
 
@@ -494,7 +583,24 @@ resource "opentelekomcloud_cce_node_pool_v3" "node_pool" {
     value  = "infra"
     effect = "NoExecute"
   }
-}`, shared.DataSourceCluster, env.OS_AVAILABILITY_ZONE, env.OS_KEYPAIR_NAME, preinstall, postinstall)
+
+  extension_scale_groups {
+    metadata {
+      name = "extra-group"
+    }
+    spec {
+      flavor = "s2.xlarge.2"
+      az     = "%s"
+      autoscaling {
+        enable             = true
+        extension_priority = 2
+        min_node_count     = 2
+        max_node_count     = 5
+      }
+    }
+  }
+}`, shared.DataSourceCluster, env.OS_AVAILABILITY_ZONE, env.OS_KEYPAIR_NAME, preinstall, postinstall,
+		extensionAZ)
 }
 
 var testAccCCENodePoolV3RandomAZ = fmt.Sprintf(`
