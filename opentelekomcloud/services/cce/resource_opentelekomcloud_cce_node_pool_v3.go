@@ -307,12 +307,269 @@ func ResourceCCENodePoolV3() *schema.Resource {
 				Computed: true,
 				Elem:     &schema.Schema{Type: schema.TypeString},
 			},
+			"extension_scale_groups": resourceCCENodePoolExtensionScaleGroupsSchema(),
 			"status": {
 				Type:     schema.TypeString,
 				Computed: true,
 			},
 		},
 	}
+}
+
+func resourceCCENodePoolExtensionScaleGroupsSchema() *schema.Schema {
+	return &schema.Schema{
+		Type:     schema.TypeList,
+		Optional: true,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"metadata": {
+					Type:     schema.TypeList,
+					Optional: true,
+					Computed: true,
+					MaxItems: 1,
+					Elem: &schema.Resource{
+						Schema: map[string]*schema.Schema{
+							"name": {
+								Type:     schema.TypeString,
+								Required: true,
+							},
+							"uid": {
+								Type:     schema.TypeString,
+								Computed: true,
+							},
+						},
+					},
+				},
+				"spec": {
+					Type:     schema.TypeList,
+					Optional: true,
+					Computed: true,
+					MaxItems: 1,
+					Elem: &schema.Resource{
+						Schema: map[string]*schema.Schema{
+							"flavor": {
+								Type:     schema.TypeString,
+								Optional: true,
+								Computed: true,
+							},
+							"az": {
+								Type:     schema.TypeString,
+								Optional: true,
+								Computed: true,
+							},
+							"capacity_reservation_specification": {
+								Type:     schema.TypeList,
+								Optional: true,
+								Computed: true,
+								MaxItems: 1,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"id": {
+											Type:     schema.TypeString,
+											Optional: true,
+											Computed: true,
+										},
+										"preference": {
+											Type:     schema.TypeString,
+											Optional: true,
+											Computed: true,
+											ValidateFunc: validation.StringInSlice([]string{
+												"none", "targeted",
+											}, false),
+										},
+									},
+								},
+							},
+							"autoscaling": {
+								Type:     schema.TypeList,
+								Optional: true,
+								Computed: true,
+								MaxItems: 1,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"enable": {
+											Type:     schema.TypeBool,
+											Optional: true,
+											Computed: true,
+										},
+										"extension_priority": {
+											Type:     schema.TypeInt,
+											Optional: true,
+											Computed: true,
+										},
+										"min_node_count": {
+											Type:     schema.TypeInt,
+											Optional: true,
+											Computed: true,
+										},
+										"max_node_count": {
+											Type:     schema.TypeInt,
+											Optional: true,
+											Computed: true,
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+func resourceCCENodePoolExtensionScaleGroups(d *schema.ResourceData) []nodepools.ExtensionScaleGroup {
+	groups, _ := d.Get("extension_scale_groups").([]interface{})
+	oldGroups, _ := d.GetChange("extension_scale_groups")
+	return expandCCENodePoolExtensionScaleGroups(groups, extensionScaleGroupUIDs(oldGroups))
+}
+
+func extensionScaleGroupUIDs(raw interface{}) map[string]string {
+	result := make(map[string]string)
+	groups, ok := raw.([]interface{})
+	if !ok {
+		return result
+	}
+	for _, group := range groups {
+		name, _ := common.PathSearch("metadata[0].name", group, "").(string)
+		uid, _ := common.PathSearch("metadata[0].uid", group, "").(string)
+		if name != "" && uid != "" {
+			result[name] = uid
+		}
+	}
+	return result
+}
+
+func expandCCENodePoolExtensionScaleGroups(raw []interface{}, oldUIDs map[string]string) []nodepools.ExtensionScaleGroup {
+	result := make([]nodepools.ExtensionScaleGroup, 0, len(raw))
+	for _, item := range raw {
+		group, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		result = append(result, nodepools.ExtensionScaleGroup{
+			Metadata: expandCCENodePoolExtensionScaleGroupMetadata(group["metadata"], oldUIDs),
+			Spec:     expandCCENodePoolExtensionScaleGroupSpec(group["spec"]),
+		})
+	}
+	return result
+}
+
+func expandCCENodePoolExtensionScaleGroupMetadata(raw interface{}, oldUIDs map[string]string) *nodepools.ExtensionScaleGroupMetadata {
+	metadata := firstExtensionScaleGroupBlock(raw)
+	if metadata == nil {
+		return nil
+	}
+
+	name, _ := metadata["name"].(string)
+	uid, _ := metadata["uid"].(string)
+	if uid == "" {
+		uid = oldUIDs[name]
+	}
+	return &nodepools.ExtensionScaleGroupMetadata{Uid: uid, Name: name}
+}
+
+func expandCCENodePoolExtensionScaleGroupSpec(raw interface{}) *nodepools.ExtensionScaleGroupSpec {
+	spec := firstExtensionScaleGroupBlock(raw)
+	if spec == nil {
+		return nil
+	}
+
+	result := &nodepools.ExtensionScaleGroupSpec{
+		Flavor: spec["flavor"].(string),
+		Az:     spec["az"].(string),
+	}
+	if capacity := firstExtensionScaleGroupBlock(spec["capacity_reservation_specification"]); capacity != nil {
+		result.CapacityReservationSpecification = &nodepools.CapacityReservationSpecification{
+			ID:         capacity["id"].(string),
+			Preference: capacity["preference"].(string),
+		}
+	}
+	if autoscaling := firstExtensionScaleGroupBlock(spec["autoscaling"]); autoscaling != nil {
+		result.Autoscaling = &nodepools.ScaleGroupAutoscaling{
+			Enable:            autoscaling["enable"].(bool),
+			ExtensionPriority: autoscaling["extension_priority"].(int),
+			MinNodeCount:      autoscaling["min_node_count"].(int),
+			MaxNodeCount:      autoscaling["max_node_count"].(int),
+		}
+	}
+	return result
+}
+
+func firstExtensionScaleGroupBlock(raw interface{}) map[string]interface{} {
+	blocks, ok := raw.([]interface{})
+	if !ok || len(blocks) == 0 || blocks[0] == nil {
+		return nil
+	}
+	block, _ := blocks[0].(map[string]interface{})
+	return block
+}
+
+func flattenCCENodePoolExtensionScaleGroups(groups []nodepools.ExtensionScaleGroup) []map[string]interface{} {
+	result := make([]map[string]interface{}, 0, len(groups))
+	for _, group := range groups {
+		flattened := map[string]interface{}{}
+		if group.Metadata != nil {
+			flattened["metadata"] = []map[string]interface{}{{
+				"name": group.Metadata.Name,
+				"uid":  group.Metadata.Uid,
+			}}
+		}
+		if group.Spec != nil {
+			spec := map[string]interface{}{
+				"flavor": group.Spec.Flavor,
+				"az":     group.Spec.Az,
+			}
+			if group.Spec.CapacityReservationSpecification != nil {
+				spec["capacity_reservation_specification"] = []map[string]interface{}{{
+					"id":         group.Spec.CapacityReservationSpecification.ID,
+					"preference": group.Spec.CapacityReservationSpecification.Preference,
+				}}
+			}
+			if group.Spec.Autoscaling != nil {
+				spec["autoscaling"] = []map[string]interface{}{{
+					"enable":             group.Spec.Autoscaling.Enable,
+					"extension_priority": group.Spec.Autoscaling.ExtensionPriority,
+					"min_node_count":     group.Spec.Autoscaling.MinNodeCount,
+					"max_node_count":     group.Spec.Autoscaling.MaxNodeCount,
+				}}
+			}
+			flattened["spec"] = []map[string]interface{}{spec}
+		}
+		result = append(result, flattened)
+	}
+	return result
+}
+
+func sortCCENodePoolExtensionScaleGroups(d *schema.ResourceData, groups []map[string]interface{}) []map[string]interface{} {
+	raw, ok := d.GetOk("extension_scale_groups")
+	if !ok {
+		return groups
+	}
+
+	byName := make(map[string]map[string]interface{}, len(groups))
+	for _, group := range groups {
+		name, _ := common.PathSearch("metadata[0].name", group, "").(string)
+		byName[name] = group
+	}
+
+	result := make([]map[string]interface{}, 0, len(groups))
+	for _, configured := range raw.([]interface{}) {
+		name, _ := common.PathSearch("metadata[0].name", configured, "").(string)
+		if group, found := byName[name]; found {
+			result = append(result, group)
+			delete(byName, name)
+		}
+	}
+	for _, group := range groups {
+		name, _ := common.PathSearch("metadata[0].name", group, "").(string)
+		if _, found := byName[name]; found {
+			result = append(result, group)
+			delete(byName, name)
+		}
+	}
+	return result
 }
 
 func resourceCCENodePoolUserTags(d *schema.ResourceData) []tags.ResourceTag {
@@ -356,8 +613,9 @@ func resourceCCENodePoolV3Create(ctx context.Context, d *schema.ResourceData, me
 			Name: d.Get("name").(string),
 		},
 		Spec: nodepools.CreateSpec{
-			Type:             "vm",
-			InitialNodeCount: d.Get("initial_node_count").(int),
+			Type:                 "vm",
+			InitialNodeCount:     d.Get("initial_node_count").(int),
+			ExtensionScaleGroups: resourceCCENodePoolExtensionScaleGroups(d),
 			Autoscaling: nodepools.AutoscalingSpec{
 				Enable:                d.Get("scale_enable").(bool),
 				MinNodeCount:          d.Get("min_node_count").(int),
@@ -500,6 +758,8 @@ func resourceCCENodePoolV3Read(ctx context.Context, d *schema.ResourceData, meta
 		d.Set("preinstall", common.GetHashOrEmpty(s.Spec.NodeTemplate.ExtendParam.PreInstall)),
 		d.Set("subnet_id", s.Spec.NodeTemplate.NodeNicSpec.PrimaryNic.SubnetId),
 		d.Set("security_group_ids", s.Spec.CustomSecurityGroupIds),
+		d.Set("extension_scale_groups", sortCCENodePoolExtensionScaleGroups(d,
+			flattenCCENodePoolExtensionScaleGroups(s.Spec.ExtensionScaleGroups))),
 		d.Set("root_volume", rootVolume),
 		d.Set("status", s.Status.Phase),
 	)
@@ -620,13 +880,15 @@ func resourceCCENodePoolV3Update(ctx context.Context, d *schema.ResourceData, me
 	if d.HasChange("initial_node_count") {
 		initialNodeCount = d.Get("initial_node_count").(int)
 	}
+	extensionScaleGroups := resourceCCENodePoolExtensionScaleGroups(d)
 
 	updateOpts := nodepools.UpdateOpts{
 		Metadata: nodepools.UpdateMetaData{
 			Name: d.Get("name").(string),
 		},
 		Spec: nodepools.UpdateSpec{
-			InitialNodeCount: initialNodeCount,
+			InitialNodeCount:     initialNodeCount,
+			ExtensionScaleGroups: &extensionScaleGroups,
 			Autoscaling: nodepools.UpdateAutoscalingSpec{
 				Enable:                d.Get("scale_enable").(bool),
 				MinNodeCount:          d.Get("min_node_count").(int),

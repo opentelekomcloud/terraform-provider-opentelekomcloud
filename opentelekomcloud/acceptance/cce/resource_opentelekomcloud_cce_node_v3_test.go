@@ -571,8 +571,8 @@ func TestCCENodeHostnameConfigs(t *testing.T) {
 		"node_basic":    testAccCCENodeV3Basic("192.0.2.10"),
 		"node_update":   testAccCCENodeV3Update("192.0.2.10"),
 		"node_hostname": testAccCCENodeV3HostnameConfig("cluster"),
-		"pool_basic":    testAccCCENodePoolV3Basic("", ""),
-		"pool_update":   testAccCCENodePoolV3Update("", ""),
+		"pool_basic":    testAccCCENodePoolV3Basic("", "", "eu-de-02"),
+		"pool_update":   testAccCCENodePoolV3Update("", "", "eu-de-02"),
 		"pool_hostname": testAccCCENodePoolV3HostnameConfig("cluster"),
 	} {
 		t.Run(name, func(t *testing.T) {
