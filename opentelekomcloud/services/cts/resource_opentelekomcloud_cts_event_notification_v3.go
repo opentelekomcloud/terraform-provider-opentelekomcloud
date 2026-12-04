@@ -271,7 +271,7 @@ func resourceCTSEventNotificationRead(ctx context.Context, d *schema.ResourceDat
 		NotificationName: eventName,
 	})
 	if err != nil {
-		return fmterr.Errorf("error retrieving cts event notification: %w", err)
+		return common.CheckDeletedDiag(d, err, "error retrieving cts event notification")
 	}
 
 	var notification *keyevent.NotificationResponse

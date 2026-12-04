@@ -13,11 +13,17 @@ import (
 )
 
 // testCTSNotificationReadContext returns a context carrying a CTS v3 client that answers every
-// request with body. The client goes through the ctx because CtsV3Client re-authenticates.
+// request with a 200 and body. The client goes through the ctx because CtsV3Client re-authenticates.
 func testCTSNotificationReadContext(t *testing.T, body string) (context.Context, *cfg.Config) {
+	t.Helper()
+	return testCTSNotificationReadContextWithStatus(t, http.StatusOK, body)
+}
+
+func testCTSNotificationReadContextWithStatus(t *testing.T, status int, body string) (context.Context, *cfg.Config) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(server.Close)
@@ -57,6 +63,38 @@ func TestCTSEventNotificationReadRemovesMissingNotification(t *testing.T) {
 				t.Fatalf("expected the notification to be removed from state, ID is still %q", d.Id())
 			}
 		})
+	}
+}
+
+func TestCTSEventNotificationReadRemovesNotificationOn404(t *testing.T) {
+	r := ResourceCTSEventNotificationV3()
+	d := r.TestResourceData()
+	d.SetId("notification-id/keyevent")
+
+	ctx, config := testCTSNotificationReadContextWithStatus(t, http.StatusNotFound,
+		`{"error_code":"CTS.0403","error_msg":"The notification does not exist."}`)
+	diags := r.ReadContext(ctx, d, config)
+	if diags.HasError() {
+		t.Fatalf("expected no error for a deleted notification, got: %v", diags)
+	}
+	if d.Id() != "" {
+		t.Fatalf("expected the notification to be removed from state, ID is still %q", d.Id())
+	}
+}
+
+func TestCTSEventNotificationReadKeepsNotificationOnOtherErrors(t *testing.T) {
+	r := ResourceCTSEventNotificationV3()
+	d := r.TestResourceData()
+	d.SetId("notification-id/keyevent")
+
+	ctx, config := testCTSNotificationReadContextWithStatus(t, http.StatusForbidden,
+		`{"error_code":"CTS.0002","error_msg":"Authentication failed."}`)
+	diags := r.ReadContext(ctx, d, config)
+	if !diags.HasError() {
+		t.Fatal("expected an error for a 403 response")
+	}
+	if d.Id() != "notification-id/keyevent" {
+		t.Fatalf("expected the ID to be kept on error, got %q", d.Id())
 	}
 }
 
