@@ -55,6 +55,8 @@ func TestAccFgsV2Function_basic(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "network_controller.#", "1"),
 					resource.TestCheckResourceAttr(resourceName, "network_controller.0.trigger_access_vpcs.#", "2"),
 					resource.TestCheckResourceAttr(resourceName, "network_controller.0.disable_public_network", "true"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.%", "1"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.tag1", "Tag1"),
 				),
 			},
 			{
@@ -64,6 +66,9 @@ func TestAccFgsV2Function_basic(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "description", "function test update"),
 					resource.TestCheckResourceAttr(resourceName, "tags.foo", "baar"),
 					resource.TestCheckResourceAttr(resourceName, "tags.newkey", "value"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.%", "2"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.tag1", "Tag1"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.tag2", "Tag2"),
 					resource.TestCheckResourceAttrSet(resourceName, "urn"),
 					resource.TestCheckResourceAttrSet(resourceName, "version"),
 					resource.TestCheckResourceAttr(resourceName, "network_controller.#", "1"),
@@ -89,6 +94,7 @@ func TestAccFgsV2Function_basic(t *testing.T) {
 					"agency",
 					"source_code_hash",
 					"tags",
+					"lts_custom_tag",
 				},
 			},
 		},
@@ -415,6 +421,10 @@ resource "opentelekomcloud_fgs_function_v2" "test" {
     foo = "bar"
     key = "value"
   }
+
+  lts_custom_tag = {
+    tag1 = "Tag1"
+  }
 }
 `, rName)
 }
@@ -466,6 +476,11 @@ resource "opentelekomcloud_fgs_function_v2" "test" {
   tags = {
     foo    = "baar"
     newkey = "value"
+  }
+
+  lts_custom_tag = {
+    tag1 = "Tag1"
+    tag2 = "Tag2"
   }
 }
 `, common.DataSourceSubnet, rName)
