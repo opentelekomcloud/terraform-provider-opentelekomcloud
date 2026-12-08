@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    **[FGS]** Fix ``lts_custom_tag`` update in ``resource/opentelekomcloud_fgs_function_v2`` (`#3666 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/issues/3666>`_)
