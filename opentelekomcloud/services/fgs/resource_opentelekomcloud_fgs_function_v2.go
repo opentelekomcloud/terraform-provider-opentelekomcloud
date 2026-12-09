@@ -1277,7 +1277,7 @@ func resourceFgsFunctionV2Update(ctx context.Context, d *schema.ResourceData, me
 		"vpc_id", "network_controller", "network_id", "mount_user_id", "mount_user_group_id", "func_mounts", "custom_image",
 		"log_group_id", "log_topic_id", "log_group_name", "log_topic_name", "gpu_memory", "gpu_type",
 		"pre_stop_handler", "pre_stop_timeout", "enable_dynamic_memory", "enable_lts_log", "concurrency_num",
-		"enable_auth_in_header") {
+		"enable_auth_in_header", "lts_custom_tag") {
 		err := resourceFgsFunctionMetadataUpdate(config, fgsClient, urn, d)
 		if err != nil {
 			return diag.FromErr(err)

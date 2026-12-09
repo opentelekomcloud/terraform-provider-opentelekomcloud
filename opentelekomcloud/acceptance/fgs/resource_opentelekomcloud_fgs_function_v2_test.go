@@ -320,6 +320,8 @@ func TestAccFgsV2Function_logConfig(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "functiongraph_version", "v2"),
 					resource.TestCheckResourceAttrSet(resourceName, "log_group_id"),
 					resource.TestCheckResourceAttrSet(resourceName, "log_topic_id"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.%", "1"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.tag1", "Tag1"),
 				),
 			},
 			{
@@ -329,6 +331,18 @@ func TestAccFgsV2Function_logConfig(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "functiongraph_version", "v2"),
 					resource.TestCheckResourceAttrSet(resourceName, "log_group_id"),
 					resource.TestCheckResourceAttrSet(resourceName, "log_topic_id"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.%", "2"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.tag1", "Tag1"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.tag2", "Tag2"),
+				),
+			},
+			{
+				Config: testAccFgsV2Function_logConfigTagUpdate(randName),
+				Check: resource.ComposeTestCheckFunc(
+					rc.CheckResourceExists(),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.%", "2"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.tag1", "Tag1"),
+					resource.TestCheckResourceAttr(resourceName, "lts_custom_tag.tag2", "Tag2-updated"),
 				),
 			},
 		},
@@ -952,6 +966,12 @@ resource "opentelekomcloud_fgs_function_v2" "test" {
   log_topic_id   = opentelekomcloud_logtank_topic_v2.test.id
   log_group_name = opentelekomcloud_logtank_group_v2.test.group_name
   log_topic_name = opentelekomcloud_logtank_topic_v2.test.topic_name
+
+  enable_lts_log = true
+
+  lts_custom_tag = {
+    tag1 = "Tag1"
+  }
 }
 `, rName)
 }
@@ -993,6 +1013,61 @@ resource "opentelekomcloud_fgs_function_v2" "test" {
   log_topic_id   = opentelekomcloud_logtank_topic_v2.test1.id
   log_group_name = opentelekomcloud_logtank_group_v2.test1.group_name
   log_topic_name = opentelekomcloud_logtank_topic_v2.test1.topic_name
+
+  enable_lts_log = true
+
+  lts_custom_tag = {
+    tag1 = "Tag1"
+    tag2 = "Tag2"
+  }
+}
+`, rName)
+}
+
+func testAccFgsV2Function_logConfigTagUpdate(rName string) string {
+	return fmt.Sprintf(`
+resource "opentelekomcloud_logtank_group_v2" "test" {
+  group_name  = "%[1]s"
+  ttl_in_days = 30
+}
+
+resource "opentelekomcloud_logtank_topic_v2" "test" {
+  group_id   = opentelekomcloud_logtank_group_v2.test.id
+  topic_name = "%[1]s"
+}
+
+resource "opentelekomcloud_logtank_group_v2" "test1" {
+  group_name  = "%[1]s-new"
+  ttl_in_days = 30
+}
+
+resource "opentelekomcloud_logtank_topic_v2" "test1" {
+  group_id   = opentelekomcloud_logtank_group_v2.test1.id
+  topic_name = "%[1]s-new"
+}
+
+resource "opentelekomcloud_fgs_function_v2" "test" {
+  name        = "%[1]s"
+  app         = "default"
+  description = "fuction test"
+  handler     = "index.handler"
+  memory_size = 128
+  timeout     = 3
+  runtime     = "Python2.7"
+  code_type   = "inline"
+  func_code   = "dCA9ICdIZWxsbyBtZXNzYWdlOiAnICsganN="
+
+  log_group_id   = opentelekomcloud_logtank_group_v2.test1.id
+  log_topic_id   = opentelekomcloud_logtank_topic_v2.test1.id
+  log_group_name = opentelekomcloud_logtank_group_v2.test1.group_name
+  log_topic_name = opentelekomcloud_logtank_topic_v2.test1.topic_name
+
+  enable_lts_log = true
+
+  lts_custom_tag = {
+    tag1 = "Tag1"
+    tag2 = "Tag2-updated"
+  }
 }
 `, rName)
 }
