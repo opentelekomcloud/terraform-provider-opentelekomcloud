@@ -69,6 +69,8 @@ func TestAccCCEClusterV3_basic(t *testing.T) {
 			{
 				Config: testAccCCEClusterV3Update(clusterName),
 				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPtr(resourceClusterName, "id", &cluster.Metadata.Id),
+					resource.TestCheckResourceAttr(resourceClusterName, "flavor_id", "cce.s1.medium"),
 					resource.TestCheckResourceAttr(resourceClusterName, "description", "new description"),
 					resource.TestCheckResourceAttr(resourceClusterName, "kube_proxy_mode", "ipvs"),
 					resource.TestCheckResourceAttr(resourceClusterName, "enable_volume_encryption", "true"),
@@ -215,9 +217,12 @@ func TestAccCCEClusterV3_importBasic(t *testing.T) {
 		CheckDestroy:      rc.CheckResourceDestroy(),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCCEClusterV3BasicSG(clusterName),
+				Config: testAccCCEClusterV3BasicSG(clusterName, "test"),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttrSet(resourceClusterName, "security_group_id")),
+					rc.CheckResourceExists(),
+					resource.TestCheckResourceAttrPair(resourceClusterName, "security_group_id",
+						"opentelekomcloud_networking_secgroup_v2.test", "id"),
+				),
 			},
 			{
 				ResourceName:      resourceClusterName,
@@ -226,6 +231,14 @@ func TestAccCCEClusterV3_importBasic(t *testing.T) {
 				ImportStateVerifyIgnore: []string{
 					"cluster_version", "installed_addons", "ignore_addons",
 				},
+			},
+			{
+				Config: testAccCCEClusterV3BasicSG(clusterName, "test_2"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPtr(resourceClusterName, "id", &cluster.Metadata.Id),
+					resource.TestCheckResourceAttrPair(resourceClusterName, "security_group_id",
+						"opentelekomcloud_networking_secgroup_v2.test_2", "id"),
+				),
 			},
 		},
 	})
@@ -571,7 +584,7 @@ resource "opentelekomcloud_cce_cluster_v3" "cluster_1" {
 `, common.DataSourceSubnet, agencyNameA, env.OS_TENANT_NAME, agencyNameB, env.OS_TENANT_NAME, clusterName, selectedAgency)
 }
 
-func testAccCCEClusterV3BasicSG(clusterName string) string {
+func testAccCCEClusterV3BasicSG(clusterName, secGroup string) string {
 	return fmt.Sprintf(`
 %s
 
@@ -586,7 +599,7 @@ resource "opentelekomcloud_cce_cluster_v3" "cluster_1" {
   ignore_addons            = true
   kube_proxy_mode          = "ipvs"
   enable_volume_encryption = true
-  security_group_id        = opentelekomcloud_networking_secgroup_v2.test.id
+  security_group_id        = opentelekomcloud_networking_secgroup_v2.%s.id
 }
 
 resource "opentelekomcloud_networking_secgroup_v2" "test" {
@@ -594,7 +607,12 @@ resource "opentelekomcloud_networking_secgroup_v2" "test" {
   description = "My cce security group"
 }
 
-`, common.DataSourceSubnet, clusterName)
+resource "opentelekomcloud_networking_secgroup_v2" "test_2" {
+  name        = "secgroup_cce_2"
+  description = "My second cce security group"
+}
+
+`, common.DataSourceSubnet, clusterName, secGroup)
 }
 
 func testAccCCEClusterTurboV3Basic(clusterName string) string {
@@ -627,7 +645,7 @@ resource "opentelekomcloud_networking_floatingip_v2" "fip_1" {}
 resource "opentelekomcloud_cce_cluster_v3" "cluster_1" {
   name                     = "%s"
   cluster_type             = "VirtualMachine"
-  flavor_id                = "cce.s1.small"
+  flavor_id                = "cce.s1.medium"
   vpc_id                   = data.opentelekomcloud_vpc_subnet_v1.shared_subnet.vpc_id
   subnet_id                = data.opentelekomcloud_vpc_subnet_v1.shared_subnet.network_id
   container_network_type   = "overlay_l2"

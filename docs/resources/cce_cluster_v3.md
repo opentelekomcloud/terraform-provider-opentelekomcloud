@@ -236,7 +236,9 @@ The following arguments are supported:
 
 * `timezone` - (Optional, String, ForceNew) Cluster timezone in string format. Changing this parameter will create a new cluster resource.
 
-* `flavor_id` - (Required, String, ForceNew) Cluster specifications. Changing this parameter will create a new cluster resource.
+* `flavor_id` - (Required, String) Cluster specifications. Changing to a larger flavor of the same series
+  (e.g. `cce.s1.small` to `cce.s1.medium`) resizes the cluster in place. Changing the number of master nodes
+  (`cce.s1` <-> `cce.s2`) or downgrading the flavor will create a new cluster resource.
   * `cce.s1.small` - small-scale single cluster (up to 50 nodes).
   * `cce.s1.medium` - medium-scale single cluster (up to 200 nodes).
   * `cce.s2.small` - small-scale HA cluster (up to 50 nodes).
@@ -271,10 +273,10 @@ The following arguments are supported:
 
 * `subnet_id` - (Required, String, ForceNew) The Network ID of the subnet used to create the node. Changing this parameter will create a new cluster resource.
 
-* `security_group_id` - (Optional, String, ForceNew) Default worker node security group ID of the cluster. If specified, the cluster will be bound to the target security group.
+* `security_group_id` - (Optional, String) Default worker node security group ID of the cluster. If specified, the cluster will be bound to the target security group.
   Otherwise, the system will automatically create a default worker node security group for you.
   The default worker node security group needs to allow access from certain ports to ensure normal communications.
-  Changing this parameter will create a new cluster resource.
+  Changing this parameter updates the default security group in place; it is not rebound on already existing nodes.
 
 * `highway_subnet_id` - (Optional, String, ForceNew) The ID of the high speed network used to create bare metal nodes. Changing this parameter will create a new cluster resource.
 
@@ -446,7 +448,7 @@ This resource provides the following timeouts configuration options:
 
 - `create` - Default is 30 minutes.
 
-- `update` - Default is 10 minutes.
+- `update` - Default is 30 minutes.
 
 - `delete` - Default is 30 minutes.
 
