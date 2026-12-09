@@ -1,4 +1,4 @@
 ---
 enhancements:
   - |
-    **[CCE]** ``resource/opentelekomcloud_cce_cluster_v3`` updates ``flavor_id`` and ``security_group_id`` in place (`# <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/>`_)
+    **[CCE]** ``resource/opentelekomcloud_cce_cluster_v3`` updates ``flavor_id`` and ``security_group_id`` in place (`#3670 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3670>`_)
