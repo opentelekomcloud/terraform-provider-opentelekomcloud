@@ -3,20 +3,26 @@ features:
   - |
     **[EVS]** Add new resource ``opentelekomcloud_evs_recycle_bin_policy_v3`` to manage the
     project-wide recycle bin switch and retention policy.
+    (`#3675 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3675>`_)
   - |
     **[EVS]** Added new resource ``opentelekomcloud_evs_recycle_bin_volume_delete_v3`` to
     permanently delete a recycled disk once on creation. Refresh and destroy
     never repeat or reverse the disk action.
+    (`#3675 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3675>`_)
   - |
     **[EVS]** Added new resource ``opentelekomcloud_evs_recycle_bin_volume_revert_v3`` to
     recover a recycled disk once on creation. Refresh and destroy never repeat
     recovery or delete the recovered disk.
+    (`#3675 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3675>`_)
   - |
     **[EVS]** Add new data source ``opentelekomcloud_evs_recycle_bin_volume_v3`` to read a
     recycled disk, including deletion timestamps and metadata.
+    (`#3675 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3675>`_)
   - |
     **[EVS]** Add new data source``opentelekomcloud_evs_recycle_bin_volumes_v3`` to list
     recycled disks with filters and automatic pagination.
+    (`#3675 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3675>`_)
   - |
     **[EVS]** Add new data source ``opentelekomcloud_evs_recycle_bin_policy_v3``
     to read the project-wide recycle bin policy without changing it.
+    (`#3675 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3675>`_)
