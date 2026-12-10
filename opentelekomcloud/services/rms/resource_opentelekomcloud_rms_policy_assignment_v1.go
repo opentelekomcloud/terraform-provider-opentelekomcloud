@@ -136,6 +136,7 @@ func ResourceRmsPolicyAssignmentV1() *schema.Resource {
 				Optional: true,
 				Computed: true,
 			},
+			"tags": common.TagsSchema(),
 			"type": {
 				Type:     schema.TypeString,
 				Computed: true,
@@ -216,6 +217,7 @@ func buildPolicyAssignmentCreateOpts(d *schema.ResourceData) (compliance.AddRule
 		PolicyFilter:         buildPolicyFilter(d.Get("policy_filter").([]interface{})),
 		PolicyDefinitionID:   d.Get("policy_definition_id").(string),
 		Period:               d.Get("period").(string),
+		Tags:                 common.ExpandResourceTags(d.Get("tags").(map[string]interface{})),
 	}
 	customPolicy, err := buildCustomPolicy(d.Get("custom_policy").([]interface{}))
 	if err != nil {
@@ -400,6 +402,7 @@ func resourcePolicyAssignmentRead(ctx context.Context, d *schema.ResourceData, m
 		d.Set("custom_policy", customPolicy),
 		d.Set("parameters", parameters),
 		d.Set("status", resp.State),
+		d.Set("tags", common.TagsToMap(resp.Tags)),
 		d.Set("created_at", resp.Created),
 		d.Set("updated_at", resp.Updated),
 	)
@@ -433,6 +436,11 @@ func buildPolicyAssignmentUpdateOpts(d *schema.ResourceData) (compliance.UpdateR
 		return result, err
 	}
 	result.Parameters = parameters
+
+	// PUT replaces the whole tag list, an omitted list removes all tags
+	if tagList := common.ExpandResourceTags(d.Get("tags").(map[string]interface{})); len(tagList) > 0 {
+		result.Tags = &tagList
+	}
 
 	return result, nil
 }
