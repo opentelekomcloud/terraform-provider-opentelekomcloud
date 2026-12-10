@@ -67,6 +67,9 @@ func TestAccPolicyAssignment_basic(t *testing.T) {
 						"opentelekomcloud_compute_instance_v2.test", "id"),
 					resource.TestCheckResourceAttr(rName, "status", "Disabled"),
 					resource.TestCheckResourceAttrSet(rName, "parameters.listOfAllowedFlavors"),
+					resource.TestCheckResourceAttr(rName, "tags.%", "2"),
+					resource.TestCheckResourceAttr(rName, "tags.muh", "kuh"),
+					resource.TestCheckResourceAttr(rName, "tags.foo", "bar"),
 					resource.TestCheckResourceAttrSet(rName, "created_at"),
 					resource.TestCheckResourceAttrSet(rName, "updated_at"),
 				),
@@ -79,7 +82,7 @@ func TestAccPolicyAssignment_basic(t *testing.T) {
 				),
 			},
 			{
-				Config: testAccPolicyAssignment_basicUpdate(basicConfig, name, "Enabled"),
+				Config: testAccPolicyAssignment_basicUpdate(basicConfig, name, "Enabled", tagsUpdated),
 				Check: resource.ComposeTestCheckFunc(
 					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(rName, "type", rms.AssignmentTypeBuiltin),
@@ -93,8 +96,18 @@ func TestAccPolicyAssignment_basic(t *testing.T) {
 					resource.TestCheckResourceAttr(rName, "policy_filter.0.tag_value", "bar"),
 					resource.TestMatchResourceAttr(rName, "status", statusReg),
 					resource.TestCheckResourceAttrSet(rName, "parameters.listOfAllowedFlavors"),
+					resource.TestCheckResourceAttr(rName, "tags.%", "2"),
+					resource.TestCheckResourceAttr(rName, "tags.muh", "kuh-new"),
+					resource.TestCheckResourceAttr(rName, "tags.baz", "qux"),
 					resource.TestCheckResourceAttrSet(rName, "created_at"),
 					resource.TestCheckResourceAttrSet(rName, "updated_at"),
+				),
+			},
+			{
+				Config: testAccPolicyAssignment_basicUpdate(basicConfig, name, "Enabled", ""),
+				Check: resource.ComposeTestCheckFunc(
+					rc.CheckResourceExists(),
+					resource.TestCheckResourceAttr(rName, "tags.%", "0"),
 				),
 			},
 			{
@@ -129,7 +142,7 @@ resource "opentelekomcloud_networking_secgroup_v2" "test" {
 
 resource "opentelekomcloud_compute_instance_v2" "test" {
   name              = "%[1]s"
-  image_name        = "Standard_Debian_11_latest"
+  image_name        = "%[2]s"
   flavor_name       = "s3.large.2"
   security_groups   = [opentelekomcloud_networking_secgroup_v2.test.name]
   availability_zone = "eu-de-01"
@@ -138,7 +151,7 @@ resource "opentelekomcloud_compute_instance_v2" "test" {
     uuid = opentelekomcloud_vpc_subnet_v1.test.id
   }
 }
-`, name)
+`, name, env.OsImageName)
 }
 
 func testAccPolicyAssignment_basic(basicConfig, name, status string) string {
@@ -169,11 +182,21 @@ resource "opentelekomcloud_rms_policy_assignment_v1" "test" {
   parameters = {
     listOfAllowedFlavors = "[\"${data.opentelekomcloud_compute_flavor_v2.test.id}\"]"
   }
+
+  tags = {
+    muh = "kuh"
+    foo = "bar"
+  }
 }
 `, basicConfig, name, status, env.OS_REGION_NAME)
 }
 
-func testAccPolicyAssignment_basicUpdate(basicConfig, name, status string) string {
+const tagsUpdated = `  tags = {
+    muh = "kuh-new"
+    baz = "qux"
+  }`
+
+func testAccPolicyAssignment_basicUpdate(basicConfig, name, status, tags string) string {
 	return fmt.Sprintf(`
 %[1]s
 
@@ -202,8 +225,10 @@ resource "opentelekomcloud_rms_policy_assignment_v1" "test" {
   parameters = {
     listOfAllowedFlavors = "[\"${data.opentelekomcloud_compute_flavor_v2.test.id}\"]"
   }
+
+%[5]s
 }
-`, basicConfig, name, status, env.OS_REGION_NAME)
+`, basicConfig, name, status, env.OS_REGION_NAME, tags)
 }
 
 func TestAccPolicyAssignment_custom(t *testing.T) {
