@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    **New Resource:** ``opentelekomcloud_lts_log_collection_switch_v2`` enables or disables LTS log collection beyond the free quota (`#3672 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3672>`_)
