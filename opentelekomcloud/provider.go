@@ -719,6 +719,7 @@ func Provider() *schema.Provider {
 			"opentelekomcloud_lts_host_access_v3":                        lts.ResourceHostAccessConfigV3(),
 			"opentelekomcloud_lts_host_group_v3":                         lts.ResourceHostGroupV3(),
 			"opentelekomcloud_lts_keywords_alarm_rule_v2":                lts.ResourceKeywordsAlarmRuleV2(),
+			"opentelekomcloud_lts_log_collection_switch_v2":              lts.ResourceLogCollectionSwitchV2(),
 			"opentelekomcloud_lts_stream_v2":                             lts.ResourceLTSStreamV2(),
 			"opentelekomcloud_lts_structuring_template_v3":               lts.ResourceLtsStructuringTemplateV3(),
 			"opentelekomcloud_lts_notification_template_v2":              lts.ResourceNotificationTemplate(),
