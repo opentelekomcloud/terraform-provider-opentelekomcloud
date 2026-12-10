@@ -1,4 +1,4 @@
 ---
 features:
   - |
-    **[RMS]** Add ``tags`` support to ``resource/opentelekomcloud_rms_policy_assignment_v1`` (`# <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/>`_)
+    **[RMS]** Add ``tags`` support to ``resource/opentelekomcloud_rms_policy_assignment_v1`` (`#3673 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3673>`_)
