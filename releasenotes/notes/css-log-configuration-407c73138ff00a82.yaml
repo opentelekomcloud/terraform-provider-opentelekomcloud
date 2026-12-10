@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    **[CSS]** Add new resource ``resource/opentelekomcloud_css_log_configuration_v1`` (`#3674 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/issues/3674>`_)
