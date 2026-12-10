@@ -49,13 +49,14 @@ func ResourceCCEClusterV3() *schema.Resource {
 
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(30 * time.Minute),
-			Update: schema.DefaultTimeout(10 * time.Minute),
+			Update: schema.DefaultTimeout(30 * time.Minute),
 			Delete: schema.DefaultTimeout(30 * time.Minute),
 		},
 
 		CustomizeDiff: customdiff.All(
 			validateCCEClusterNetwork,
 			validateAuthProxy,
+			customdiff.ForceNewIfChange("flavor_id", clusterFlavorNeedsNew),
 		),
 
 		Schema: map[string]*schema.Schema{
@@ -92,7 +93,6 @@ func ResourceCCEClusterV3() *schema.Resource {
 			"flavor_id": {
 				Type:     schema.TypeString,
 				Required: true,
-				ForceNew: true,
 			},
 			"cluster_version": {
 				Type:             schema.TypeString,
@@ -268,7 +268,6 @@ func ResourceCCEClusterV3() *schema.Resource {
 				Type:     schema.TypeString,
 				Optional: true,
 				Computed: true,
-				ForceNew: true,
 			},
 			"component_configurations": {
 				Type:     schema.TypeList,
@@ -824,29 +823,69 @@ func resourceCCEClusterV3Update(ctx context.Context, d *schema.ResourceData, met
 
 	var updateOpts clusters.UpdateOpts
 
-	if d.HasChange("description") || d.HasChange("agency_name") {
+	if d.HasChanges("description", "agency_name", "security_group_id") {
 		if d.HasChange("description") {
 			updateOpts.Spec.Description = d.Get("description").(string)
 		}
 		if d.HasChange("agency_name") {
 			updateOpts.Spec.AgencyName = d.Get("agency_name").(string)
 		}
+		if d.HasChange("security_group_id") {
+			updateOpts.Spec.HostNetwork = &clusters.UpdateHostNetworkSpec{
+				SecurityGroupId: d.Get("security_group_id").(string),
+			}
+		}
 		_, err = clusters.Update(client, d.Id(), updateOpts)
 		if err != nil {
 			return fmterr.Errorf("error updating opentelekomcloud CCE: %w", err)
 		}
-		if d.HasChange("agency_name") {
+		if d.HasChanges("agency_name", "security_group_id") {
+			agencyName := d.Get("agency_name").(string)
+			securityGroupID := d.Get("security_group_id").(string)
 			stateConf := &resource.StateChangeConf{
-				Pending:    []string{"pending"},
-				Target:     []string{"updated"},
-				Refresh:    waitForCCEClusterAgencyName(client, d.Id(), d.Get("agency_name").(string)),
+				Pending: []string{"pending"},
+				Target:  []string{"updated"},
+				Refresh: waitForCCEClusterSpec(client, d.Id(), func(c *clusters.Clusters) bool {
+					return c.Spec.AgencyName == agencyName && c.Spec.HostNetwork.SecurityGroupId == securityGroupID
+				}),
 				Timeout:    d.Timeout(schema.TimeoutUpdate),
 				Delay:      5 * time.Second,
 				MinTimeout: 3 * time.Second,
 			}
 			if _, err = stateConf.WaitForStateContext(ctx); err != nil {
-				return fmterr.Errorf("error waiting for opentelekomcloud CCE agency name update: %w", err)
+				return fmterr.Errorf("error waiting for opentelekomcloud CCE cluster update: %w", err)
 			}
+		}
+	}
+
+	if d.HasChange("flavor_id") {
+		flavor := d.Get("flavor_id").(string)
+		_, err = clusters.Resize(client, d.Id(), clusters.ResizeOpts{FlavorResize: flavor})
+		if err != nil {
+			return fmterr.Errorf("error resizing opentelekomcloud CCE cluster: %w", err)
+		}
+		stateConf := &resource.StateChangeConf{
+			Pending: []string{"pending"},
+			Target:  []string{"updated"},
+			Refresh: func() (interface{}, string, error) {
+				c, err := clusters.Get(client, d.Id())
+				if err != nil {
+					return nil, "", fmt.Errorf("error retrieving CCE cluster: %w", err)
+				}
+				if c.Status.Phase == "Unavailable" {
+					return c, "", fmt.Errorf("CCE cluster resize failed: %s", c.Status.Reason)
+				}
+				if c.Status.Phase == "Available" && c.Spec.Flavor == flavor {
+					return c, "updated", nil
+				}
+				return c, "pending", nil
+			},
+			Timeout:    d.Timeout(schema.TimeoutUpdate),
+			Delay:      20 * time.Second,
+			MinTimeout: 10 * time.Second,
+		}
+		if _, err = stateConf.WaitForStateContext(ctx); err != nil {
+			return fmterr.Errorf("error waiting for opentelekomcloud CCE cluster resize: %w", err)
 		}
 	}
 
@@ -970,13 +1009,13 @@ func WaitForCCEClusterActive(cceClient *golangsdk.ServiceClient, clusterId strin
 	}
 }
 
-func waitForCCEClusterAgencyName(client *golangsdk.ServiceClient, clusterID, agencyName string) resource.StateRefreshFunc {
+func waitForCCEClusterSpec(client *golangsdk.ServiceClient, clusterID string, done func(*clusters.Clusters) bool) resource.StateRefreshFunc {
 	return func() (interface{}, string, error) {
 		cluster, err := clusters.Get(client, clusterID)
 		if err != nil {
 			return nil, "", fmt.Errorf("error retrieving CCE cluster: %w", err)
 		}
-		if cluster.Spec.AgencyName == agencyName {
+		if done(cluster) {
 			return cluster, "updated", nil
 		}
 		return cluster, "pending", nil
@@ -1028,6 +1067,17 @@ func resourceFloatingIPV2Exists(d *schema.ResourceData, meta interface{}, floati
 	}
 
 	return allFips[0].ID, nil
+}
+
+// clusterFlavorNeedsNew reports flavor changes that resize can't do:
+// the master count (cce.s1 vs cce.s2) is fixed and flavors can't be downgraded.
+func clusterFlavorNeedsNew(_ context.Context, oldValue, newValue, _ interface{}) bool {
+	o, n := strings.Split(oldValue.(string), "."), strings.Split(newValue.(string), ".")
+	if len(o) != 3 || len(n) != 3 {
+		return false
+	}
+	sizes := map[string]int{"small": 1, "medium": 2, "large": 3, "xlarge": 4}
+	return o[1] != n[1] || sizes[n[2]] < sizes[o[2]]
 }
 
 func validateCCEClusterNetwork(_ context.Context, d *schema.ResourceDiff, meta interface{}) error {
