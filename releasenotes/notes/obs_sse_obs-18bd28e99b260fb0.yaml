@@ -1,10 +1,10 @@
 ---
 features:
   - |
-    **[OBS]** Add ``AES256`` (SSE-OBS) to ``server_side_encryption.algorithm`` of ``resource/opentelekomcloud_obs_bucket``
+    **[OBS]** Add ``AES256`` (SSE-OBS) to ``server_side_encryption.algorithm`` of ``resource/opentelekomcloud_obs_bucket`` (`#3678 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3678>`_)
   - |
-    **[OBS]** Add ``sse_algorithm`` (SSE-KMS or SSE-OBS) to ``resource/opentelekomcloud_obs_bucket_object``
+    **[OBS]** Add ``sse_algorithm`` (SSE-KMS or SSE-OBS) to ``resource/opentelekomcloud_obs_bucket_object`` (`#3678 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3678>`_)
 fixes:
   - |
     **[OBS]** ``resource/opentelekomcloud_obs_bucket`` waits until a changed ``server_side_encryption`` applies to uploads,
-    so objects uploaded in the same apply get the new default encryption
+    so objects uploaded in the same apply get the new default encryption (`#3678 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3678>`_)
