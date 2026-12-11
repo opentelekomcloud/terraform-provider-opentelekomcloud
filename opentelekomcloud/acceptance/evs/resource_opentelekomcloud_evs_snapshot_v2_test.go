@@ -7,7 +7,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	golangsdk "github.com/opentelekomcloud/gophertelekomcloud"
 	"github.com/opentelekomcloud/gophertelekomcloud/openstack/evs/v2/snapshots"
+	"github.com/opentelekomcloud/gophertelekomcloud/openstack/evs/v3/volumes"
 	"github.com/opentelekomcloud/terraform-provider-opentelekomcloud/opentelekomcloud/acceptance/common"
 	"github.com/opentelekomcloud/terraform-provider-opentelekomcloud/opentelekomcloud/acceptance/env"
 	"github.com/opentelekomcloud/terraform-provider-opentelekomcloud/opentelekomcloud/common/cfg"
@@ -18,7 +20,17 @@ func getVolumeSnapshotResourceFunc(conf *cfg.Config, state *terraform.ResourceSt
 	if err != nil {
 		return nil, fmt.Errorf("error creating OpenTelekomCloud BlockStorage V2 client: %s", err)
 	}
-	return snapshots.Get(c, state.Primary.ID)
+	snapshot, err := snapshots.Get(c, state.Primary.ID)
+	if err != nil {
+		return nil, err
+	}
+	if snapshot == nil || snapshot.ID == "" {
+		return nil, golangsdk.ErrDefault404{}
+	}
+	if snapshot.ID != state.Primary.ID {
+		return nil, fmt.Errorf("unexpected EVS snapshot ID %s for %s", snapshot.ID, state.Primary.ID)
+	}
+	return snapshot, nil
 }
 func TestAccEvsSnapshot_basic(t *testing.T) {
 	var (
@@ -32,16 +44,20 @@ func TestAccEvsSnapshot_basic(t *testing.T) {
 		&snapshot,
 		getVolumeSnapshotResourceFunc,
 	)
+	var volume volumes.Volume
+	volumeRC := common.InitResourceCheck("opentelekomcloud_evs_volume_v3.test", &volume, getVolumeResourceFunc)
 
 	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:          func() { common.TestAccPreCheck(t) },
 		ProviderFactories: common.TestAccProviderFactories,
-		CheckDestroy:      rc.CheckResourceDestroy(),
+		CheckDestroy:      resource.ComposeTestCheckFunc(rc.CheckResourceDestroy(), volumeRC.CheckResourceDestroy()),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccEvsSnapshotV2_basic(rName),
 				Check: resource.ComposeTestCheckFunc(
 					rc.CheckResourceExists(),
+					volumeRC.CheckResourceExists(),
+					resource.TestCheckResourceAttrPair(resourceName, "project_id", "opentelekomcloud_evs_volume_v3.test", "project_id"),
 					resource.TestCheckResourceAttr(resourceName, "name", rName),
 					resource.TestCheckResourceAttr(resourceName, "description", "Daily backup"),
 					resource.TestCheckResourceAttr(resourceName, "status", "available"),
@@ -56,10 +72,12 @@ func TestAccEvsSnapshot_basic(t *testing.T) {
 				Config: testAccEvsSnapshotV2_update(rName),
 				Check: resource.ComposeTestCheckFunc(
 					rc.CheckResourceExists(),
+					volumeRC.CheckResourceExists(),
 					resource.TestCheckResourceAttr(resourceName, "name", fmt.Sprintf("%s-update", rName)),
 					resource.TestCheckResourceAttr(resourceName, "description", "Daily backup update"),
 				),
 			},
+			{Config: testAccEvsSnapshotV2_update(rName), PlanOnly: true, ExpectNonEmptyPlan: false},
 			{
 				ResourceName:      resourceName,
 				ImportState:       true,
