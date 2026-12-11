@@ -3,6 +3,7 @@ package obs
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -24,6 +25,7 @@ func ResourceObsBucketObject() *schema.Resource {
 		ReadContext:   resourceObsBucketObjectRead,
 		UpdateContext: resourceObsBucketObjectPut,
 		DeleteContext: resourceObsBucketObjectDelete,
+		CustomizeDiff: validateObjectEncryption,
 
 		Schema: map[string]*schema.Schema{
 			"bucket": {
@@ -68,6 +70,11 @@ func ResourceObsBucketObject() *schema.Resource {
 			"kms_key_id": {
 				Type:     schema.TypeString,
 				Optional: true,
+			},
+			"sse_algorithm": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				ValidateFunc: validation.StringInSlice([]string{"kms", "AES256"}, false),
 			},
 			"content_type": {
 				Type:     schema.TypeString,
@@ -168,12 +175,27 @@ func basicInput(d *schema.ResourceData) obs.PutObjectBasicInput {
 		common.ContentType = v.(string)
 	}
 	if d.Get("encryption").(bool) {
-		common.SseHeader = obs.SseKmsHeader{
-			Encryption: obs.DEFAULT_SSE_KMS_ENCRYPTION_OBS,
-			Key:        d.Get("kms_key_id").(string),
+		if d.Get("sse_algorithm") == "AES256" {
+			common.SseHeader = obs.SseObsHeader{}
+		} else {
+			common.SseHeader = obs.SseKmsHeader{
+				Encryption: obs.DEFAULT_SSE_KMS_ENCRYPTION_OBS,
+				Key:        d.Get("kms_key_id").(string),
+			}
 		}
 	}
 	return common
+}
+
+func validateObjectEncryption(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	algorithm := d.Get("sse_algorithm").(string)
+	if algorithm != "" && d.NewValueKnown("encryption") && !d.Get("encryption").(bool) {
+		return fmt.Errorf("`sse_algorithm` can only be used with `encryption = true`")
+	}
+	if algorithm == "AES256" && d.Get("kms_key_id") != "" {
+		return fmt.Errorf("`kms_key_id` can only be used with `sse_algorithm = \"kms\"`")
+	}
+	return nil
 }
 
 func putContentToObject(obsClient *obs.ObsClient, d *schema.ResourceData) (*obs.PutObjectOutput, error) {
