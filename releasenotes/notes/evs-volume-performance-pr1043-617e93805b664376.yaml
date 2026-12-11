@@ -1,7 +1,0 @@
----
-features:
-  - |
-    **[EVS]** Added create-time ``iops`` and ``throughput`` settings to
-    ``opentelekomcloud_evs_volume_v3`` for general purpose SSD V2 disks.
-    Changing these settings replaces the volume. Added null-safe QoS details,
-    disk/image metadata, project/service information, links and attachment fields.

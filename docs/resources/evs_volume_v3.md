@@ -84,12 +84,6 @@ The following arguments are supported:
 * `throughput` - (Optional, Computed, Integer) Requested throughput in MiB/s.
   Required for `GPSSD2`. Changing this creates a new volume.
 
-~> Performance settings are create-time parameters in the selected SDK.
-Changing them **replaces the disk**, rather than modifying QoS in place.
-See [Creating EVS Disks](https://docs.otc.t-systems.com/elastic-volume-service/api-ref/apis_recommended/disk_management/creating_evs_disks.html)
-for API constraints and the linked disk-performance ranges. Existing SDK v3
-routing is retained; this recommended reference describes v2.
-
 * `image_id` - (Optional) The image ID from which to create the volume.
   Changing this creates a new volume.
 

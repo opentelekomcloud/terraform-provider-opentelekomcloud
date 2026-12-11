@@ -1,6 +1,0 @@
----
-features:
-  - |
-    **[EVS]** Added ``project_id``, ``progress`` and optional ``service_type``
-    response attributes to ``opentelekomcloud_evs_snapshot_v2`` while preserving
-    its existing create/update/delete, import and status-wait behavior.

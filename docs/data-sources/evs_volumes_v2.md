@@ -69,14 +69,6 @@ The following arguments are supported:
 * `offset` - (Optional, Integer) Nonnegative query offset; zero is omitted by the SDK.
 * `marker` - (Optional, String) Disk ID after which to query.
 
-The approved SDK returns the selected page as a disk slice. This data source
-does not add automatic pagination or expose the API's global count/link envelope.
-Existing client-side tag filtering and hash-based ID behavior are unchanged.
-The existing SDK's non-pointer `shareable` filter omits `false`, so explicitly
-setting `shareable = false` does not filter out shared disks.
-
-See [Querying Details About All EVS Disks](https://docs.otc.t-systems.com/elastic-volume-service/api-ref/apis_recommended/disk_management/querying_details_about_all_evs_disks.html).
-
 ## Attribute Reference
 
 In addition to all arguments above, the following attributes are exported:

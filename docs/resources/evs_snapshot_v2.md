@@ -67,18 +67,11 @@ In addition to all arguments above, the following attributes are exported:
 
 * `updated_at` - The time when the snapshot was updated.
 
-* `project_id` - The tenant/project ID returned in
-  `os-extended-snapshot-attributes:project_id`.
+* `project_id` - The tenant/project ID.
 
-* `progress` - The API's reserved progress string. It is not used to determine
-  completion; the existing status-based wait behavior is unchanged.
+* `progress` - The API's reserved progress string.
 
-* `service_type` - The service type if returned by the SDK. The reviewed OTC
-  documentation describes this field for snapshot lists, not individual GET
-  responses; it is empty when omitted.
-
-See [Querying Details About an EVS Snapshot](https://docs.otc.t-systems.com/elastic-volume-service/api-ref/apis_recommended/snapshot_management/querying_details_about_an_evs_snapshot.html)
-and [Querying Details About EVS Snapshots](https://docs.otc.t-systems.com/elastic-volume-service/api-ref/apis_recommended/snapshot_management/querying_details_about_evs_snapshots.html).
+* `service_type` - The service type
 
 ## Timeouts
 
