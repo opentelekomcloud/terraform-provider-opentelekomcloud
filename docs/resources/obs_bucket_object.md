@@ -54,6 +54,18 @@ resource "opentelekomcloud_obs_bucket_object" "examplebucket_object" {
 }
 ```
 
+### Server Side Encryption with OBS Managed Key
+
+```hcl
+resource "opentelekomcloud_obs_bucket_object" "examplebucket_object" {
+  bucket        = "your_bucket_name"
+  key           = "someobject"
+  source        = "index.html"
+  encryption    = true
+  sse_algorithm = "AES256"
+}
+```
+
 ## Argument Reference
 
 The following arguments are supported:
@@ -73,12 +85,24 @@ The following arguments are supported:
 * `content_type` - (Optional) A standard MIME type describing the format of the object data, e.g. application/octet-stream.
   All Valid MIME Types are valid for this input.
 
-* `encryption` - (Optional) Whether enable server-side encryption of the object in SSE-KMS mode.
+* `encryption` - (Optional) Whether enable server-side encryption of the object. The mode is set by `sse_algorithm`.
+  If not enabled, the object gets the default encryption of the bucket, if the bucket has one.
 
-* `sse_kms_key_id` - (Optional) The ID of the kms key. If omitted, the default master key will be used.
+* `sse_algorithm` - (Optional) The server-side encryption mode of the object, used with `encryption = true`.
+  Valid values are:
+  + `kms` - SSE-KMS, the object is encrypted with a key managed by KMS.
+  + `AES256` - SSE-OBS, the object is encrypted with a key managed by OBS.
+
+  Defaults to `kms`.
+
+* `kms_key_id` - (Optional) The ID of the kms key. If omitted, the default master key will be used,
+  even if the default encryption of the bucket uses another key. Can only be used with SSE-KMS.
 
 * `etag` - (Optional) Specifies the unique identifier of the object content. It can be used to trigger updates.
   The only meaningful value is `md5(file("path_to_file"))`.
+
+~> OBS does not return the MD5 value as the ETag of an encrypted object, so `etag` set to the MD5 value
+  causes a permanent diff for an object with `encryption` or in a bucket with the default encryption.
 
 Either `source` or `content` must be provided to specify the bucket content.
 These two arguments are mutually-exclusive.

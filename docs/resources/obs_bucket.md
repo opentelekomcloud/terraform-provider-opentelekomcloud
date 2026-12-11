@@ -151,6 +151,19 @@ resource "opentelekomcloud_obs_bucket" "bucket" {
 }
 ```
 
+### Using server side encryption with OBS managed keys
+
+```hcl
+resource "opentelekomcloud_obs_bucket" "bucket" {
+  bucket = "my-bucket"
+  acl    = "private"
+
+  server_side_encryption {
+    algorithm = "AES256"
+  }
+}
+```
+
 ### Using server side encryption with custom KMS key
 
 ```hcl
@@ -591,13 +604,23 @@ The `abort_incomplete_multipart_upload` object supports the following
 
 The `server_side_encryption` object supports the following
 
-* `algorithm` - (Required) The algorithm used for SSE. Only `kms` is supported.
+* `algorithm` - (Required) The algorithm used for SSE. Valid values are:
+  + `kms` - SSE-KMS, objects are encrypted with keys managed by KMS.
+  + `AES256` - SSE-OBS, objects are encrypted with keys managed by OBS.
 
 * `kms_key_id` - (Optional) The ID of KMS key used for the encryption. If not specified, the default master key will be used.
+  Can only be used with `algorithm = "kms"`.
 
 * `kms_project_id` - (Optional) The ID of the project where the KMS master key belongs.
+  Can only be used with `algorithm = "kms"`.
 
 ~> Only base project (e.g. `eu-de`) KMS keys can be used for the encryption
+
+-> The default encryption applies only to objects uploaded without their own encryption settings.
+  Changing or removing it does not affect objects already stored in the bucket.
+
+-> OBS applies a new or changed default encryption to uploads a few seconds after the change.
+  Objects uploaded by other tools right after the change may still get the previous default encryption.
 
 The `event_notifications` object supports the following
 

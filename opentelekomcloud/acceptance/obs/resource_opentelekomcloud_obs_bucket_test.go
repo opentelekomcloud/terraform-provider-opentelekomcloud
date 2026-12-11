@@ -49,10 +49,28 @@ func TestAccObsBucket_basic(t *testing.T) {
 				),
 			},
 			{
+				Config: testAccObsBucketSSEObs(rInt),
+				Check: resource.ComposeTestCheckFunc(testAccCheckObsBucketExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "server_side_encryption.0.algorithm", "AES256"),
+				),
+			},
+			{
 				Config: testAccObsBucketSSE(rInt),
 				Check: resource.ComposeTestCheckFunc(testAccCheckObsBucketExists(resourceName),
 					resource.TestCheckResourceAttr(resourceName, "server_side_encryption.0.kms_key_id", env.OS_KMS_ID),
 					resource.TestCheckResourceAttr(resourceName, "server_side_encryption.0.algorithm", "kms"),
+				),
+			},
+			{
+				Config:      testAccObsBucketSSEObsWithKey(rInt),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile("`kms_key_id` and `kms_project_id` can only be used with `algorithm = \"kms\"`"),
+			},
+			{
+				Config: testAccObsBucketSSEObs(rInt),
+				Check: resource.ComposeTestCheckFunc(testAccCheckObsBucketExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "server_side_encryption.0.algorithm", "AES256"),
+					resource.TestCheckResourceAttr(resourceName, "server_side_encryption.0.kms_key_id", ""),
 				),
 			},
 			{
@@ -773,6 +791,35 @@ resource "opentelekomcloud_obs_bucket" "bucket" {
   }
 }
 `, randInt, env.OS_KMS_ID)
+}
+
+func testAccObsBucketSSEObs(randInt int) string {
+	return fmt.Sprintf(`
+resource "opentelekomcloud_obs_bucket" "bucket" {
+  bucket        = "tf-test-bucket-%d"
+  storage_class = "WARM"
+  acl           = "public-read"
+  force_destroy = true
+  server_side_encryption {
+    algorithm = "AES256"
+  }
+}
+`, randInt)
+}
+
+func testAccObsBucketSSEObsWithKey(randInt int) string {
+	return fmt.Sprintf(`
+resource "opentelekomcloud_obs_bucket" "bucket" {
+  bucket        = "tf-test-bucket-%d"
+  storage_class = "WARM"
+  acl           = "public-read"
+  force_destroy = true
+  server_side_encryption {
+    algorithm  = "AES256"
+    kms_key_id = "any-key-id"
+  }
+}
+`, randInt)
 }
 
 func testAccObsBucketConfigWithTags(randInt int) string {
