@@ -1,0 +1,14 @@
+---
+features:
+  - |
+    **[EVS]** Added ``project_id``, ``progress`` and optional ``service_type``
+    response attributes to ``opentelekomcloud_evs_snapshot_v2``
+    (`#3676 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3676>`_)
+  - |
+    **[EVS]** Added create-time ``iops`` and ``throughput`` settings to
+    ``opentelekomcloud_evs_volume_v3`` for general purpose SSD V2 disks
+    (`#3676 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3676>`_)
+  - |
+    **[EVS]** Added enterprise-project and remaining supported SDK query filters
+    to ``opentelekomcloud_evs_volumes_v2``
+    (`#3676 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3676>`_)

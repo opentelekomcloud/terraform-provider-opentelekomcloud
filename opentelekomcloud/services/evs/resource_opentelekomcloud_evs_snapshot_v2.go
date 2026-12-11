@@ -74,6 +74,18 @@ func ResourceEvsSnapshotV2() *schema.Resource {
 				Type:     schema.TypeString,
 				Computed: true,
 			},
+			"service_type": {
+				Type:     schema.TypeString,
+				Computed: true,
+			},
+			"project_id": {
+				Type:     schema.TypeString,
+				Computed: true,
+			},
+			"progress": {
+				Type:     schema.TypeString,
+				Computed: true,
+			},
 			"region": {
 				Type:     schema.TypeString,
 				Computed: true,
@@ -182,6 +194,10 @@ func resourceEvsSnapshotV2Read(ctx context.Context, d *schema.ResourceData, meta
 		d.Set("size", snapshot.Size),
 		d.Set("created_at", snapshot.CreatedAt.Format(time.RFC3339)),
 		d.Set("updated_at", snapshot.UpdatedAt.Format(time.RFC3339)),
+		// service_type is documented for List, not Get, in the reviewed OTC documentation.
+		d.Set("service_type", snapshot.ServiceType),
+		d.Set("project_id", snapshot.ProjectID),
+		d.Set("progress", snapshot.Progress),
 	)
 
 	return diag.FromErr(mErr.ErrorOrNil())

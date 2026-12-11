@@ -63,6 +63,7 @@ The following arguments are supported:
   * `SSD`: ultra-high I/O disk type. Available for all AZs.
   * `GPSSD`: the general purpose SSD type
   * `ESSD`: extreme SSD disk type.
+  * `GPSSD2`: general purpose SSD V2 disk type; requires `iops` and `throughput`.
 
   -> **NOTE:**
   Common I/O (SATA) will reach end of life, end of 2025.
@@ -76,6 +77,12 @@ The following arguments are supported:
   _Decreasing_ this value creates a new volume.
 
 * `description` - (Optional) A description of the volume. Changing this updates the volume's description.
+
+* `iops` - (Optional, Computed, Integer) Requested disk IOPS. Required for `GPSSD2`
+  and not available for other disk types. Changing this creates a new volume.
+
+* `throughput` - (Optional, Computed, Integer) Requested throughput in MiB/s.
+  Required for `GPSSD2`. Changing this creates a new volume.
 
 * `image_id` - (Optional) The image ID from which to create the volume.
   Changing this creates a new volume.
@@ -132,6 +139,25 @@ The following attributes are exported:
   display the Attachment ID, Instance ID, and the Device as the Instance sees it.
 
 * `wwn` - Specifies the unique identifier used for mounting the EVS disk.
+
+* `status` - The disk status.
+* `created_at`, `updated_at` - Disk timestamps in RFC3339 format, or empty when absent.
+* `bootable` - The API string indicating whether the disk is bootable.
+* `service_type` - The disk service type.
+* `project_id` - The tenant/project ID returned by the disk API.
+* `metadata` - Read-only disk metadata. Encryption and device configuration still
+  use the existing `kms_id` and `device_type` arguments.
+* `volume_image_metadata` - Read-only image metadata. Strings are unchanged;
+  other JSON values are represented as JSON strings.
+* `links` - Disk links, each containing `href` and `rel`.
+* `iops_info`, `throughput_info` - Optional single-element lists containing
+  `id`, `frozened`, and `total_val`. Absent/null API objects clear these lists;
+  false and zero values remain present. For GPSSD2, omitted QoS does not replace
+  a previously known scalar setting with zero.
+
+The `attachment` block additionally exports `attachment_id`, `host_name`,
+`volume_id`, and `attached_at`. Its existing `id`, `instance_id`, and `device`
+fields and set identity are unchanged.
 
 ## Import
 

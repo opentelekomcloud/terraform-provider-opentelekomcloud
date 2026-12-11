@@ -3,6 +3,7 @@ package evs
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"time"
@@ -65,6 +66,20 @@ func ResourceEvsStorageVolumeV3() *schema.Resource {
 				Optional: true,
 				Computed: true,
 			},
+			"iops": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ForceNew:     true,
+				ValidateFunc: validation.IntAtLeast(1),
+			},
+			"throughput": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ForceNew:     true,
+				ValidateFunc: validation.IntAtLeast(1),
+			},
 			"name": {
 				Type:     schema.TypeString,
 				Optional: true,
@@ -111,6 +126,22 @@ func ResourceEvsStorageVolumeV3() *schema.Resource {
 							Type:     schema.TypeString,
 							Computed: true,
 						},
+						"attachment_id": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"host_name": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"volume_id": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"attached_at": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
 					},
 				},
 				Set: resourceVolumeAttachmentHash,
@@ -135,6 +166,96 @@ func ResourceEvsStorageVolumeV3() *schema.Resource {
 				Type:     schema.TypeString,
 				Computed: true,
 			},
+			"status": {
+				Type:     schema.TypeString,
+				Computed: true,
+			},
+			"created_at": {
+				Type:     schema.TypeString,
+				Computed: true,
+			},
+			"updated_at": {
+				Type:     schema.TypeString,
+				Computed: true,
+			},
+			"bootable": {
+				Type:     schema.TypeString,
+				Computed: true,
+			},
+			"service_type": {
+				Type:     schema.TypeString,
+				Computed: true,
+			},
+			"project_id": {
+				Type:     schema.TypeString,
+				Computed: true,
+			},
+			"metadata": {
+				Type:     schema.TypeMap,
+				Computed: true,
+				Elem:     &schema.Schema{Type: schema.TypeString},
+			},
+			"volume_image_metadata": {
+				Type:     schema.TypeMap,
+				Computed: true,
+				Elem:     &schema.Schema{Type: schema.TypeString},
+			},
+			"links": {
+				Type:     schema.TypeList,
+				Computed: true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"href": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"rel": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+					},
+				},
+			},
+			"iops_info": {
+				Type:     schema.TypeList,
+				Computed: true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"id": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"frozened": {
+							Type:     schema.TypeBool,
+							Computed: true,
+						},
+						"total_val": {
+							Type:     schema.TypeInt,
+							Computed: true,
+						},
+					},
+				},
+			},
+			"throughput_info": {
+				Type:     schema.TypeList,
+				Computed: true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"id": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"frozened": {
+							Type:     schema.TypeBool,
+							Computed: true,
+						},
+						"total_val": {
+							Type:     schema.TypeInt,
+							Computed: true,
+						},
+					},
+				},
+			},
 		},
 	}
 }
@@ -151,7 +272,15 @@ func resourceEvsVolumeV3Create(ctx context.Context, d *schema.ResourceData, meta
 	if !common.HasFilledOpt(d, "backup_id") && !common.HasFilledOpt(d, "size") {
 		return fmterr.Errorf("missing required argument: 'size' is required, but no definition was found")
 	}
+	iops, throughput := d.Get("iops").(int), d.Get("throughput").(int)
+	if d.Get("volume_type").(string) == "GPSSD2" && (iops <= 0 || throughput <= 0) {
+		return diag.Errorf("iops and throughput are required when volume_type is GPSSD2")
+	}
+	if d.Get("volume_type").(string) != "GPSSD2" && iops != 0 {
+		return diag.Errorf("iops is only supported when volume_type is GPSSD2")
+	}
 
+	// Preserve existing SDK v3 routing; the reviewed recommended OTC API describes v2.
 	createOpts := &volumes.CreateOpts{
 		BackupID:         d.Get("backup_id").(string),
 		AvailabilityZone: d.Get("availability_zone").(string),
@@ -162,6 +291,8 @@ func resourceEvsVolumeV3Create(ctx context.Context, d *schema.ResourceData, meta
 		ImageRef:         d.Get("image_id").(string),
 		VolumeType:       d.Get("volume_type").(string),
 		Multiattach:      d.Get("multiattach").(bool),
+		IOPS:             iops,
+		Throughput:       throughput,
 	}
 	m := make(map[string]string)
 	if v, ok := d.GetOk("kms_id"); ok {
@@ -233,6 +364,26 @@ func resourceEvsVolumeV3Read(ctx context.Context, d *schema.ResourceData, meta i
 	if v.Metadata["hw:passthrough"] == "true" {
 		deviceType = "SCSI"
 	}
+	imageMetadata, err := flattenEvsVolumeImageMetadata(v.ImageMetadata)
+	if err != nil {
+		return diag.Errorf("error reading EVS volume image metadata: %s", err)
+	}
+	links := make([]map[string]interface{}, len(v.Links))
+	for i, link := range v.Links {
+		links[i] = map[string]interface{}{"href": link.Href, "rel": link.Rel}
+	}
+	// Omitted GPSSD2 QoS must not turn a known request into a replacement-triggering zero.
+	iops, throughput := d.Get("iops").(int), d.Get("throughput").(int)
+	if v.IOPS != nil {
+		iops = v.IOPS.TotalVal
+	} else if v.VolumeType != "GPSSD2" {
+		iops = 0
+	}
+	if v.Throughput != nil {
+		throughput = v.Throughput.TotalVal
+	} else if v.VolumeType != "GPSSD2" {
+		throughput = 0
+	}
 
 	mErr := multierror.Append(
 		d.Set("size", v.Size),
@@ -244,6 +395,19 @@ func resourceEvsVolumeV3Read(ctx context.Context, d *schema.ResourceData, meta i
 		d.Set("multiattach", v.Multiattach),
 		d.Set("device_type", deviceType),
 		d.Set("wwn", v.WWN),
+		d.Set("status", v.Status),
+		d.Set("created_at", evsVolumeTimestamp(v.CreatedAt)),
+		d.Set("updated_at", evsVolumeTimestamp(v.UpdatedAt)),
+		d.Set("bootable", v.Bootable),
+		d.Set("service_type", v.ServiceType),
+		d.Set("project_id", v.OsVolTenantAttrTenantID),
+		d.Set("metadata", v.Metadata),
+		d.Set("volume_image_metadata", imageMetadata),
+		d.Set("links", links),
+		d.Set("iops", iops),
+		d.Set("throughput", throughput),
+		d.Set("iops_info", flattenEvsVolumeQoS(v.IOPS)),
+		d.Set("throughput_info", flattenEvsVolumeQoS(v.Throughput)),
 	)
 	if err := mErr.ErrorOrNil(); err != nil {
 		return diag.FromErr(err)
@@ -266,6 +430,10 @@ func resourceEvsVolumeV3Read(ctx context.Context, d *schema.ResourceData, meta i
 		attachments[i]["id"] = attachment.ID
 		attachments[i]["instance_id"] = attachment.ServerID
 		attachments[i]["device"] = attachment.Device
+		attachments[i]["attachment_id"] = attachment.AttachmentID
+		attachments[i]["host_name"] = attachment.HostName
+		attachments[i]["volume_id"] = attachment.VolumeID
+		attachments[i]["attached_at"] = evsVolumeTimestamp(attachment.AttachedAt)
 		log.Printf("[DEBUG] attachment: %v", attachment)
 	}
 	if err := d.Set("attachment", attachments); err != nil {
@@ -273,6 +441,38 @@ func resourceEvsVolumeV3Read(ctx context.Context, d *schema.ResourceData, meta i
 	}
 
 	return nil
+}
+
+func flattenEvsVolumeQoS(qos *volumes.QoS) []map[string]interface{} {
+	if qos == nil {
+		return []map[string]interface{}{}
+	}
+	return []map[string]interface{}{{
+		"id": qos.ID, "frozened": qos.Frozened, "total_val": qos.TotalVal,
+	}}
+}
+
+func evsVolumeTimestamp(value time.Time) string {
+	if value.IsZero() {
+		return ""
+	}
+	return value.Format(time.RFC3339)
+}
+
+func flattenEvsVolumeImageMetadata(metadata map[string]interface{}) (map[string]string, error) {
+	result := make(map[string]string, len(metadata))
+	for key, value := range metadata {
+		if text, ok := value.(string); ok {
+			result[key] = text
+			continue
+		}
+		data, err := json.Marshal(value)
+		if err != nil {
+			return nil, fmt.Errorf("error serializing image metadata %s: %w", key, err)
+		}
+		result[key] = string(data)
+	}
+	return result, nil
 }
 
 // using OpenStack Cinder API v2 to update volume resource

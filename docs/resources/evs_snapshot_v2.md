@@ -67,6 +67,12 @@ In addition to all arguments above, the following attributes are exported:
 
 * `updated_at` - The time when the snapshot was updated.
 
+* `project_id` - The tenant/project ID.
+
+* `progress` - The API's reserved progress string.
+
+* `service_type` - The service type
+
 ## Timeouts
 
 This resource provides the following timeouts configuration options:
