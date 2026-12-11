@@ -59,7 +59,7 @@ resource "opentelekomcloud_evs_volume_v3" "volume_1" {
   name              = "%[1]s"
   description       = "%[2]s"
   availability_zone = "%[3]s"
-  volume_type       = "SATA"
+  volume_type       = "SSD"
   size              = 12
 }
 
@@ -78,7 +78,7 @@ resource "opentelekomcloud_evs_volume_v3" "volume_1" {
   name              = "%[1]s"
   description       = "%[2]s"
   availability_zone = "%[3]s"
-  volume_type       = "SATA"
+  volume_type       = "SSD"
   size              = 12
   tags = {
     muh = "value-create"

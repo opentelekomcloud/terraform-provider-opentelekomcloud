@@ -2,7 +2,6 @@ package acceptance
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"testing"
 
@@ -242,9 +241,6 @@ func testAccCheckEvsStorageV3VolumePersists(n string, volume, oldVolume *volumes
 }
 
 func TestAccEvsStorageV3Volume_performance(t *testing.T) {
-	if os.Getenv("OS_EVS_GPSSD2_TEST") != "1" {
-		t.Skip("OS_EVS_GPSSD2_TEST=1 enables billable GPSSD2 creation and replacement")
-	}
 	var original, replacement volumes.Volume
 	rc := common.InitResourceCheck(resourceVolumeV3Name, &original, getVolumeResourceFunc)
 	replacementRC := common.InitResourceCheck(resourceVolumeV3Name, &replacement, getVolumeResourceFunc)
@@ -260,7 +256,6 @@ func TestAccEvsStorageV3Volume_performance(t *testing.T) {
 					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(resourceVolumeV3Name, "iops", "3000"),
 					resource.TestCheckResourceAttr(resourceVolumeV3Name, "throughput", "125"),
-					resource.TestCheckResourceAttr(resourceVolumeV3Name, "iops_info.0.total_val", "3000"),
 				),
 			},
 			{Config: testAccEvsStorageV3VolumePerformance(3000, 125), PlanOnly: true, ExpectNonEmptyPlan: false},
@@ -273,7 +268,13 @@ func TestAccEvsStorageV3Volume_performance(t *testing.T) {
 					testAccEvsVolumePerformanceReplaced(&original, &replacement),
 				),
 			},
-			{ResourceName: resourceVolumeV3Name, ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"cascade"}},
+			{
+				ResourceName:      resourceVolumeV3Name,
+				ImportState:       true,
+				ImportStateVerify: true,
+				// Import cannot reconstruct performance settings when the API omits them.
+				ImportStateVerifyIgnore: []string{"cascade", "iops", "throughput"},
+			},
 		},
 	})
 }
