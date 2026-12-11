@@ -1,0 +1,7 @@
+---
+features:
+  - |
+    **[EVS]** Added enterprise-project and remaining supported SDK query filters
+    to ``opentelekomcloud_evs_volumes_v2``. Added serial numbers, optional QoS
+    details, metadata, links, project/storage and attachment information while
+    preserving existing attributes and state identity.

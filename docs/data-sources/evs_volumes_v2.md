@@ -55,6 +55,28 @@ The following arguments are supported:
 
 * `tags` - (Optional, Map) Specifies the included key/value pairs which associated with the desired disk.
 
+* `enterprise_project_id` - (Optional, String) Enterprise-project filter.
+  Use `all_granted_eps` to query all enterprise projects within your permission scope.
+* `volume_ids` - (Optional, List of String) Up to 60 disk IDs. When both this and
+  `volume_id` are supplied, the API gives precedence to this list.
+* `metadata` - (Optional, String) Opaque disk-metadata query filter passed to the SDK.
+* `dedicated_storage_id`, `dedicated_storage_name` - (Optional, String) Dedicated
+  storage-pool filters; ID matches exactly and name matches fuzzily.
+* `service_type` - (Optional, String) Service filter; the reviewed API supports `EVS`.
+* `sort_key` - (Optional, String) `id`, `status`, `size`, or `created_at`.
+* `sort_dir` - (Optional, String) `asc` or `desc`.
+* `limit` - (Optional, Integer) Page limit, between 1 and 1000.
+* `offset` - (Optional, Integer) Nonnegative query offset; zero is omitted by the SDK.
+* `marker` - (Optional, String) Disk ID after which to query.
+
+The approved SDK returns the selected page as a disk slice. This data source
+does not add automatic pagination or expose the API's global count/link envelope.
+Existing client-side tag filtering and hash-based ID behavior are unchanged.
+The existing SDK's non-pointer `shareable` filter omits `false`, so explicitly
+setting `shareable = false` does not filter out shared disks.
+
+See [Querying Details About All EVS Disks](https://docs.otc.t-systems.com/elastic-volume-service/api-ref/apis_recommended/disk_management/querying_details_about_all_evs_disks.html).
+
 ## Attribute Reference
 
 In addition to all arguments above, the following attributes are exported:
@@ -101,6 +123,20 @@ The `volumes` block supports:
 
 * `wwn` - The unique identifier used when attaching the disk.
 
+* `enterprise_project_id` - The disk's enterprise project.
+* `serial_number` - Disk serial number when returned.
+* `snapshot_id` - The source snapshot ID.
+* `project_id` - The tenant/project ID.
+* `dedicated_storage_id`, `dedicated_storage_name` - The disk's storage pool.
+* `volume_image_metadata` - Read-only image metadata.
+* `metadata` - Read-only typed SDK disk metadata. Legacy billing/attachment
+  fields are retained although not described in the reviewed OTC documentation;
+  absent typed fields are represented as empty strings.
+* `links` - Disk links, each containing `href` and `rel`.
+* `iops`, `throughput` - Optional single-element lists, each containing `id`,
+  `frozened` and `total_val`. Absent/null API objects produce empty lists;
+  false and zero values are preserved.
+
 The `attachments` block supports:
 
 * `id` - The ID of the attached resource in UUID format.
@@ -112,3 +148,8 @@ The `attachments` block supports:
 * `device_name` - The device name to which the disk is attached.
 
 * `server_id` - The ID of the server to which the disk is attached.
+
+* `volume_id` - The attached disk ID.
+* `resource_id` - The SDK's attached resource/disk ID. Existing `id` still maps
+  to `attachment_id` and is not renamed.
+* `host_name` - The host housing the attached server.

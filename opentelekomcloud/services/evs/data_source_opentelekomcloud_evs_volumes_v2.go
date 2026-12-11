@@ -2,6 +2,7 @@ package evs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/opentelekomcloud/gophertelekomcloud/openstack/evs/v2/cloudvolumes"
 	"github.com/opentelekomcloud/terraform-provider-opentelekomcloud/opentelekomcloud/common"
 	"github.com/opentelekomcloud/terraform-provider-opentelekomcloud/opentelekomcloud/common/cfg"
@@ -48,6 +50,57 @@ func DataSourceEvsVolumesV2() *schema.Resource {
 				Type:     schema.TypeString,
 				Optional: true,
 			},
+			"enterprise_project_id": {
+				Type:     schema.TypeString,
+				Optional: true,
+			},
+			"metadata": {
+				Type:     schema.TypeString,
+				Optional: true,
+			},
+			"volume_ids": {
+				Type:     schema.TypeList,
+				Optional: true,
+				MaxItems: 60,
+				Elem:     &schema.Schema{Type: schema.TypeString},
+			},
+			"dedicated_storage_id": {
+				Type:     schema.TypeString,
+				Optional: true,
+			},
+			"dedicated_storage_name": {
+				Type:     schema.TypeString,
+				Optional: true,
+			},
+			"service_type": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				ValidateFunc: validation.StringInSlice([]string{"EVS"}, false),
+			},
+			"sort_key": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				ValidateFunc: validation.StringInSlice([]string{"id", "status", "size", "created_at"}, false),
+			},
+			"sort_dir": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				ValidateFunc: validation.StringInSlice([]string{"asc", "desc"}, false),
+			},
+			"limit": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				ValidateFunc: validation.IntBetween(1, 1000),
+			},
+			"offset": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				ValidateFunc: validation.IntAtLeast(0),
+			},
+			"marker": {
+				Type:     schema.TypeString,
+				Optional: true,
+			},
 			"tags": {
 				Type:     schema.TypeMap,
 				Optional: true,
@@ -84,6 +137,18 @@ func DataSourceEvsVolumesV2() *schema.Resource {
 										Computed: true,
 									},
 									"server_id": {
+										Type:     schema.TypeString,
+										Computed: true,
+									},
+									"volume_id": {
+										Type:     schema.TypeString,
+										Computed: true,
+									},
+									"resource_id": {
+										Type:     schema.TypeString,
+										Computed: true,
+									},
+									"host_name": {
 										Type:     schema.TypeString,
 										Computed: true,
 									},
@@ -143,6 +208,96 @@ func DataSourceEvsVolumesV2() *schema.Resource {
 							Type:     schema.TypeString,
 							Computed: true,
 						},
+						"enterprise_project_id": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"serial_number": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"snapshot_id": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"project_id": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"dedicated_storage_id": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"dedicated_storage_name": {
+							Type:     schema.TypeString,
+							Computed: true,
+						},
+						"metadata": {
+							Type:     schema.TypeMap,
+							Computed: true,
+							Elem:     &schema.Schema{Type: schema.TypeString},
+						},
+						"volume_image_metadata": {
+							Type:     schema.TypeMap,
+							Computed: true,
+							Elem:     &schema.Schema{Type: schema.TypeString},
+						},
+						"links": {
+							Type:     schema.TypeList,
+							Computed: true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"href": {
+										Type:     schema.TypeString,
+										Computed: true,
+									},
+									"rel": {
+										Type:     schema.TypeString,
+										Computed: true,
+									},
+								},
+							},
+						},
+						"iops": {
+							Type:     schema.TypeList,
+							Computed: true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"id": {
+										Type:     schema.TypeString,
+										Computed: true,
+									},
+									"frozened": {
+										Type:     schema.TypeBool,
+										Computed: true,
+									},
+									"total_val": {
+										Type:     schema.TypeInt,
+										Computed: true,
+									},
+								},
+							},
+						},
+						"throughput": {
+							Type:     schema.TypeList,
+							Computed: true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"id": {
+										Type:     schema.TypeString,
+										Computed: true,
+									},
+									"frozened": {
+										Type:     schema.TypeBool,
+										Computed: true,
+									},
+									"total_val": {
+										Type:     schema.TypeInt,
+										Computed: true,
+									},
+								},
+							},
+						},
 					},
 				},
 			},
@@ -150,19 +305,36 @@ func DataSourceEvsVolumesV2() *schema.Resource {
 	}
 }
 
-func buildQueryOpts(d *schema.ResourceData, cfg *cfg.Config) cloudvolumes.ListOpts {
+func buildQueryOpts(d *schema.ResourceData, cfg *cfg.Config) (cloudvolumes.ListOpts, error) {
 	result := cloudvolumes.ListOpts{
-		ID:               d.Get("volume_id").(string),
-		Name:             d.Get("name").(string),
-		VolumeTypeID:     d.Get("volume_type_id").(string),
-		AvailabilityZone: d.Get("availability_zone").(string),
-		ServerID:         d.Get("server_id").(string),
-		Status:           d.Get("status").(string),
+		ID:                   d.Get("volume_id").(string),
+		Name:                 d.Get("name").(string),
+		VolumeTypeID:         d.Get("volume_type_id").(string),
+		AvailabilityZone:     d.Get("availability_zone").(string),
+		ServerID:             d.Get("server_id").(string),
+		Status:               d.Get("status").(string),
+		EnterpriseProjectID:  d.Get("enterprise_project_id").(string),
+		Metadata:             d.Get("metadata").(string),
+		DedicatedStorageID:   d.Get("dedicated_storage_id").(string),
+		DedicatedStorageName: d.Get("dedicated_storage_name").(string),
+		ServiceType:          d.Get("service_type").(string),
+		SortKey:              d.Get("sort_key").(string),
+		SortDir:              d.Get("sort_dir").(string),
+		Limit:                d.Get("limit").(int),
+		Offset:               d.Get("offset").(int),
+		Marker:               d.Get("marker").(string),
 	}
 	if val, ok := d.GetOk("shareable"); ok {
 		result.Multiattach = val.(bool)
 	}
-	return result
+	if ids := d.Get("volume_ids").([]interface{}); len(ids) != 0 {
+		data, err := json.Marshal(ids)
+		if err != nil {
+			return result, fmt.Errorf("error serializing EVS volume IDs: %w", err)
+		}
+		result.IDs = string(data)
+	}
+	return result, nil
 }
 
 func sourceEvsAttachment(attachements []cloudvolumes.Attachment, mode string) []map[string]interface{} {
@@ -174,6 +346,9 @@ func sourceEvsAttachment(attachements []cloudvolumes.Attachment, mode string) []
 			"attached_mode": mode,
 			"device_name":   attachement.Device,
 			"server_id":     attachement.ServerID,
+			"volume_id":     attachement.VolumeID,
+			"resource_id":   attachement.ResourceID,
+			"host_name":     attachement.HostName,
 		}
 	}
 	return result
@@ -184,21 +359,36 @@ func sourceEvsVolumes(volumes []cloudvolumes.Volume) ([]map[string]interface{}, 
 	ids := make([]string, len(volumes))
 
 	for i, volume := range volumes {
+		links := make([]map[string]interface{}, len(volume.Links))
+		for j, link := range volume.Links {
+			links[j] = map[string]interface{}{"href": link.Href, "rel": link.Rel}
+		}
 		vMap := map[string]interface{}{
-			"id":                volume.ID,
-			"attachments":       sourceEvsAttachment(volume.Attachments, volume.Metadata.AttachedMode),
-			"availability_zone": volume.AvailabilityZone,
-			"description":       volume.Description,
-			"volume_type":       volume.VolumeType,
-			"name":              volume.Name,
-			"service_type":      volume.ServiceType,
-			"shareable":         volume.Multiattach,
-			"size":              volume.Size,
-			"status":            volume.Status,
-			"create_at":         volume.CreatedAt,
-			"update_at":         volume.UpdatedAt,
-			"tags":              volume.Tags,
-			"wwn":               volume.WWN,
+			"id":                     volume.ID,
+			"attachments":            sourceEvsAttachment(volume.Attachments, volume.Metadata.AttachedMode),
+			"availability_zone":      volume.AvailabilityZone,
+			"description":            volume.Description,
+			"volume_type":            volume.VolumeType,
+			"name":                   volume.Name,
+			"service_type":           volume.ServiceType,
+			"shareable":              volume.Multiattach,
+			"size":                   volume.Size,
+			"status":                 volume.Status,
+			"create_at":              volume.CreatedAt,
+			"update_at":              volume.UpdatedAt,
+			"tags":                   volume.Tags,
+			"wwn":                    volume.WWN,
+			"enterprise_project_id":  volume.EnterpriseProjectID,
+			"serial_number":          volume.SerialNumber,
+			"snapshot_id":            volume.SnapshotID,
+			"project_id":             volume.OsVolTenantAttrTenantID,
+			"dedicated_storage_id":   volume.DedicatedStorageID,
+			"dedicated_storage_name": volume.DedicatedStorageName,
+			"volume_image_metadata":  volume.ImageMetadata,
+			"metadata":               sourceEvsVolumeMetadata(volume.Metadata),
+			"links":                  links,
+			"iops":                   sourceEvsVolumeQoS(volume.IOPS),
+			"throughput":             sourceEvsVolumeQoS(volume.Throughput),
 		}
 		bootable, err := strconv.ParseBool(volume.Bootable)
 		if err != nil {
@@ -214,6 +404,26 @@ func sourceEvsVolumes(volumes []cloudvolumes.Volume) ([]map[string]interface{}, 
 	return result, ids, nil
 }
 
+func sourceEvsVolumeQoS(qos *cloudvolumes.QoS) []map[string]interface{} {
+	if qos == nil {
+		return []map[string]interface{}{}
+	}
+	return []map[string]interface{}{{
+		"id": qos.ID, "frozened": qos.Frozened, "total_val": qos.TotalVal,
+	}}
+}
+
+func sourceEvsVolumeMetadata(metadata cloudvolumes.VolumeMetadata) map[string]string {
+	// Billing/attachment metadata fields are not described in the reviewed OTC documentation.
+	return map[string]string{
+		"__system__cmkid": metadata.SystemCmkID, "__system__encrypted": metadata.SystemEncrypted,
+		"full_clone": metadata.FullClone, "hw:passthrough": metadata.HwPassthrough,
+		"orderID": metadata.OrderID, "resourceType": metadata.ResourceType,
+		"resourceSpecCode": metadata.ResourceSpecCode, "readonly": metadata.ReadOnly,
+		"attached_mode": metadata.AttachedMode,
+	}
+}
+
 func dataSourceEvsVolumesV2Read(_ context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	config := meta.(*cfg.Config)
 	client, err := config.BlockStorageV2Client(config.GetRegion(d))
@@ -221,7 +431,11 @@ func dataSourceEvsVolumesV2Read(_ context.Context, d *schema.ResourceData, meta 
 		return diag.Errorf("error creating EVS v2 client: %s", err)
 	}
 
-	volumes, err := cloudvolumes.List(client, buildQueryOpts(d, config))
+	opts, err := buildQueryOpts(d, config)
+	if err != nil {
+		return diag.FromErr(err)
+	}
+	volumes, err := cloudvolumes.List(client, opts)
 	if err != nil {
 		return diag.Errorf("error getting the EVS volume list form server: %s", err)
 	}
