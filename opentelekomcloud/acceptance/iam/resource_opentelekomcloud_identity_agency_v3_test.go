@@ -35,6 +35,7 @@ func TestAccIdentityV3Agency_basic(t *testing.T) {
 					testAccCheckIdentityV3AgencyExists(resourceAgencyName, &a),
 					resource.TestCheckResourceAttr(resourceAgencyName, "name", "test"),
 					resource.TestCheckResourceAttr(resourceAgencyName, "delegated_domain_name", "op_svc_evs"),
+					resource.TestCheckResourceAttr(resourceAgencyName, "duration", "50"),
 				),
 			},
 			{
@@ -43,6 +44,7 @@ func TestAccIdentityV3Agency_basic(t *testing.T) {
 					testAccCheckIdentityV3AgencyExists(resourceAgencyName, &a),
 					resource.TestCheckResourceAttr(resourceAgencyName, "name", "test"),
 					resource.TestCheckResourceAttr(resourceAgencyName, "delegated_domain_name", "op_svc_evs"),
+					resource.TestCheckResourceAttr(resourceAgencyName, "duration", "ONEDAY"),
 				),
 			},
 		},
@@ -130,6 +132,7 @@ var testAccIdentityV3AgencyBasic = fmt.Sprintf(`
 resource "opentelekomcloud_identity_agency_v3" "agency_1" {
   name                  = "test"
   delegated_domain_name = "op_svc_evs"
+  duration              = "50"
   project_role {
     project = "%[1]s"
     roles = [
@@ -146,10 +149,13 @@ resource "opentelekomcloud_identity_agency_v3" "agency_1" {
   }
 }`, env.OS_TENANT_NAME)
 
+// OS_TENANT_NAME here is the project name. e.g. eu-de_foo-bar
+
 var testAccIdentityV3AgencyUpdate = fmt.Sprintf(`
 resource "opentelekomcloud_identity_agency_v3" "agency_1" {
   name                  = "test"
   delegated_domain_name = "op_svc_evs"
+  duration              = "ONEDAY"
   project_role {
     project = "%[1]s"
     roles = [
