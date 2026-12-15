@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    **[IAM]** Add ``duration`` as argument in ``resource/opentelekomcloud_identity_agency_v3`` (`#3679 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3679>`_)

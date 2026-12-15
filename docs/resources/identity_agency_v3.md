@@ -56,6 +56,8 @@ The following arguments are supported:
 
 * `delegated_domain_name` - (Required, String) The name of delegated domain.
 
+* `duration` - (Optional, String) Validity period of the agency. The default value is null, which means that the agency will never expire. Accepted values: `ONEDAY`, `FOREVER`, or `number_of_days` (between 2 and 365, e.g. `"20"`).
+
 * `project_role` - (Optional, List) An array of roles and projects which are used to
   grant permissions to agency on project. The structure is documented below.
 
@@ -90,8 +92,7 @@ The following attributes are exported:
 
 * `domain_roles` - See Argument Reference above.
 
-* `duration` - Validity period of an agency. The default value is null,
-  indicating that the agency is permanently valid.
+* `duration` - See Argument Reference above.
 
 * `expire_time` - The expiration time of agency
 
