@@ -58,6 +58,7 @@ func ResourceIdentityAgencyV3() *schema.Resource {
 			},
 			"duration": {
 				Type:     schema.TypeString,
+				Optional: true,
 				Computed: true,
 			},
 			"expire_time": {
@@ -332,6 +333,7 @@ func resourceIdentityAgencyV3Create(ctx context.Context, d *schema.ResourceData,
 		DomainID:        domainID,
 		DelegatedDomain: d.Get("delegated_domain_name").(string),
 		Description:     d.Get("description").(string),
+		Duration:        d.Get("duration").(string),
 	}
 	log.Printf("[DEBUG] Create Identity-Agency Options: %#v", opts)
 	a, err := agency.Create(client, opts).Extract()
@@ -514,10 +516,11 @@ func resourceIdentityAgencyV3Update(ctx context.Context, d *schema.ResourceData,
 
 	aID := d.Id()
 
-	if d.HasChange("delegated_domain_name") || d.HasChange("description") {
+	if d.HasChange("delegated_domain_name") || d.HasChange("description") || d.HasChange("duration") {
 		updateOpts := agency.UpdateOpts{
 			DelegatedDomain: d.Get("delegated_domain_name").(string),
 			Description:     d.Get("description").(string),
+			Duration:        d.Get("duration").(string),
 		}
 		log.Printf("[DEBUG] Updating Identity-Agency %s with options: %#v", aID, updateOpts)
 		timeout := d.Timeout(schema.TimeoutUpdate)
