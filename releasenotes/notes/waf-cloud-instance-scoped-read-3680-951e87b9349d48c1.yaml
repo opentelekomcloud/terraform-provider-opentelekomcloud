@@ -3,4 +3,4 @@ fixes:
   - |
     **[WAF]** Fix creation and refresh of postpaid cloud WAF subscriptions in enterprise projects
     and support importing a subscription with its enterprise project ID.
-   (`#3681 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3681>`_)
+    (`#3681 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3681>`_)
