@@ -12,6 +12,7 @@ import (
 
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
@@ -34,7 +35,7 @@ func ResourceObsBucket() *schema.Resource {
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
 		},
-		CustomizeDiff: validateVersionObjLock,
+		CustomizeDiff: customdiff.All(validateVersionObjLock, validateEncryptionKey),
 		Timeouts: &schema.ResourceTimeout{
 			Update: schema.DefaultTimeout(5 * time.Minute),
 		},
@@ -344,7 +345,7 @@ func ResourceObsBucket() *schema.Resource {
 							Type:     schema.TypeString,
 							Required: true,
 							ValidateDiagFunc: validation.ToDiagFunc(
-								validation.StringInSlice([]string{"kms"}, false),
+								validation.StringInSlice([]string{"kms", "AES256"}, false),
 							),
 						},
 						"kms_project_id": {
@@ -1687,21 +1688,25 @@ func resourceObsBucketEncryptionUpdate(client *obs.ObsClient, d *schema.Resource
 	if d.Get("server_side_encryption.#") == 0 && !d.IsNewResource() {
 		_, err := client.DeleteBucketEncryption(d.Id())
 		if err != nil {
-			return fmt.Errorf("failed to disable default encryption of OBS bucket %s", d.Id())
+			return fmt.Errorf("failed to disable default encryption of OBS bucket %s: %w", d.Id(), err)
 		}
-		return nil
+	} else {
+		_, err := client.SetBucketEncryption(&obs.SetBucketEncryptionInput{
+			Bucket: d.Id(),
+			BucketEncryptionConfiguration: obs.BucketEncryptionConfiguration{
+				SSEAlgorithm:   d.Get("server_side_encryption.0.algorithm").(string),
+				KMSMasterKeyID: d.Get("server_side_encryption.0.kms_key_id").(string),
+				ProjectID:      d.Get("server_side_encryption.0.kms_project_id").(string),
+			},
+		})
+		if err != nil {
+			return fmt.Errorf("error setting bucket encryption: %w", err)
+		}
 	}
-	_, err := client.SetBucketEncryption(&obs.SetBucketEncryptionInput{
-		Bucket: d.Id(),
-		BucketEncryptionConfiguration: obs.BucketEncryptionConfiguration{
-			SSEAlgorithm:   d.Get("server_side_encryption.0.algorithm").(string),
-			KMSMasterKeyID: d.Get("server_side_encryption.0.kms_key_id").(string),
-			ProjectID:      d.Get("server_side_encryption.0.kms_project_id").(string),
-		},
-	})
-	if err != nil {
-		return fmt.Errorf("error setting bucket encryption: %w", err)
-	}
+	// OBS applies the changed default encryption to uploads about 3 seconds after the change,
+	// while GetBucketEncryption returns the new configuration at once, so there is nothing to poll:
+	// without the wait objects uploaded in the same apply get the previous default encryption
+	time.Sleep(10 * time.Second)
 	return nil
 }
 
@@ -1908,6 +1913,14 @@ func validateVersionObjLock(_ context.Context, d *schema.ResourceDiff, _ interfa
 		}
 	}
 
+	return nil
+}
+
+func validateEncryptionKey(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	if d.Get("server_side_encryption.0.algorithm") == "AES256" &&
+		(d.Get("server_side_encryption.0.kms_key_id") != "" || d.Get("server_side_encryption.0.kms_project_id") != "") {
+		return fmt.Errorf("`kms_key_id` and `kms_project_id` can only be used with `algorithm = \"kms\"`")
+	}
 	return nil
 }
 
