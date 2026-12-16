@@ -50,8 +50,23 @@ func TestAccWafCloudInstanceV1_basic(t *testing.T) {
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"website", "charging_mode"},
 			},
+			{
+				ResourceName:            wafCloudInstanceResourceName,
+				ImportState:             true,
+				ImportStateIdFunc:       testAccWafCloudInstanceScopedImportID,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"charging_mode", "enterprise_project_id"},
+			},
 		},
 	})
+}
+
+func testAccWafCloudInstanceScopedImportID(state *terraform.State) (string, error) {
+	resourceState, ok := state.RootModule().Resources[wafCloudInstanceResourceName]
+	if !ok || resourceState.Primary == nil || resourceState.Primary.ID == "" {
+		return "", fmt.Errorf("cloud WAF resource not found in state")
+	}
+	return resourceState.Primary.ID + "/0", nil
 }
 
 func getWafCloudInstanceResource(client *golangsdk.ServiceClient, id string) (*cloud.ResourceResponse, error) {

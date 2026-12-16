@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    **[WAF]** Retain cloud WAF subscription state when a scoped subscription cannot be verified, and support
+    importing it with its enterprise project ID. The provider warns when it cannot detect external changes.

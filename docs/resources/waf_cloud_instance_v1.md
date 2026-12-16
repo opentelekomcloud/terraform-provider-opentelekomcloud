@@ -16,6 +16,11 @@ Manages a postpaid cloud WAF instance resource within OpenTelekomCloud.
 
 -> **Note:** This resource uses the current postpaid cloud WAF API only. Updating the resource in place is not supported.
 
+-> **Warning:** When an enterprise project is configured on the resource or provider and the subscription cannot be
+found by the existing query, the provider retains its ID and reports a warning instead of assuming it was deleted.
+The query cannot verify that subscription in this case: changes or deletion outside Terraform will not be detected,
+and `resource_spec_code` and `status` may be stale or unavailable. Check the subscription in the console.
+
 ## Example Usage
 
 ```hcl
@@ -67,3 +72,14 @@ terraform import opentelekomcloud_waf_cloud_instance_v1.cloud_1 239a19866000479b
 
 -> **Note:** The API does not return the `website` argument on read. After import, keep `website` in your Terraform configuration to avoid drift.
 The API also does not return `charging_mode`; keep it in configuration as `postPaid`.
+
+For an enterprise project, import with the subscription resource ID and the enterprise project ID:
+
+```shell
+terraform import opentelekomcloud_waf_cloud_instance_v1.cloud_1 239a19866000479b8d22d4954980f790/ENTERPRISE_PROJECT_ID
+```
+
+Set the same `enterprise_project_id` and `website = "dt"` in the resource configuration before import. This import
+format initializes `website` to the documented cloud website value `dt`. An ID that cannot be found by the
+subscription query is accepted without verification. Confirm both IDs in the console before import and before
+destroy: destroy disables billing for the specified enterprise project and does not target the resource ID.
