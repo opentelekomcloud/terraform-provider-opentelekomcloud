@@ -31,7 +31,13 @@ func getWafCloudInstanceResourceFunc(config *cfg.Config, state *terraform.Resour
 }
 
 func TestAccWafCloudInstanceV1_basic(t *testing.T) {
-	testAccWafCloudInstanceV1(t, "", resource.TestStep{
+	config := `
+resource "opentelekomcloud_waf_cloud_instance_v1" "cloud_1" {
+  charging_mode = "postPaid"
+  website       = "dt"
+}
+`
+	testAccWafCloudInstanceV1(t, config, resource.TestStep{
 		ResourceName:            wafCloudInstanceResourceName,
 		ImportState:             true,
 		ImportStateVerify:       true,
@@ -45,7 +51,14 @@ func TestAccWafCloudInstanceV1_enterpriseProject(t *testing.T) {
 		t.Skip("OS_ENTERPRISE_PROJECT_ID must specify a non-default enterprise project")
 	}
 
-	testAccWafCloudInstanceV1(t, projectID, resource.TestStep{
+	config := fmt.Sprintf(`
+resource "opentelekomcloud_waf_cloud_instance_v1" "cloud_1" {
+  charging_mode         = "postPaid"
+  website               = "dt"
+  enterprise_project_id = "%s"
+}
+`, projectID)
+	testAccWafCloudInstanceV1(t, config, resource.TestStep{
 		ResourceName:            wafCloudInstanceResourceName,
 		ImportState:             true,
 		ImportStateIdFunc:       testAccWafCloudInstanceScopedImportID,
@@ -54,7 +67,7 @@ func TestAccWafCloudInstanceV1_enterpriseProject(t *testing.T) {
 	})
 }
 
-func testAccWafCloudInstanceV1(t *testing.T, projectID string, importStep resource.TestStep) {
+func testAccWafCloudInstanceV1(t *testing.T, config string, importStep resource.TestStep) {
 	t.Helper()
 
 	var cloudResource cloud.ResourceResponse
@@ -66,7 +79,7 @@ func testAccWafCloudInstanceV1(t *testing.T, projectID string, importStep resour
 		CheckDestroy:      rc.CheckResourceDestroy(),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccWafCloudInstanceV1Config(projectID),
+				Config: config,
 				Check: resource.ComposeTestCheckFunc(
 					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(wafCloudInstanceResourceName, "charging_mode", "postPaid"),
@@ -110,18 +123,4 @@ func getWafCloudInstanceResource(client *golangsdk.ServiceClient, id, projectID 
 			Body: []byte(fmt.Sprintf("the cloud WAF (%s) does not exist", id)),
 		},
 	}
-}
-
-func testAccWafCloudInstanceV1Config(projectID string) string {
-	var enterpriseProjectArg string
-	if projectID != "" {
-		enterpriseProjectArg = fmt.Sprintf("  enterprise_project_id = %q\n", projectID)
-	}
-
-	return fmt.Sprintf(`
-resource "opentelekomcloud_waf_cloud_instance_v1" "cloud_1" {
-  charging_mode         = "postPaid"
-  website               = "dt"
-%s}
-`, enterpriseProjectArg)
 }
