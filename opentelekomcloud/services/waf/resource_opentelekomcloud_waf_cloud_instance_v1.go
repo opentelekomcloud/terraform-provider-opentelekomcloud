@@ -121,7 +121,6 @@ func importCloudInstance(ctx context.Context, d *schema.ResourceData, meta inter
 	if err := d.Set("enterprise_project_id", parts[1]); err != nil {
 		return nil, err
 	}
-	// The reviewed OTC documentation specifies dt as the cloud website value.
 	if err := d.Set("website", "dt"); err != nil {
 		return nil, err
 	}
@@ -138,7 +137,6 @@ func resourceCloudInstanceRead(ctx context.Context, d *schema.ResourceData, meta
 		return fmterr.Errorf(errCreationV1DedicatedClient, err)
 	}
 
-	// The reviewed OTC documentation does not describe the subscription query endpoint.
 	subscription, err := cloud.Get(client)
 	if err != nil {
 		var notFound golangsdk.ErrDefault404

@@ -94,6 +94,7 @@ func testAccWafCloudInstanceV1Basic() string {
 resource "opentelekomcloud_waf_cloud_instance_v1" "cloud_1" {
   charging_mode = "postPaid"
   website       = "dt"
+  enterprise_project_id = "5c403648-de7b-471c-82b1-d4e624e7531e"
 }
 `
 }
