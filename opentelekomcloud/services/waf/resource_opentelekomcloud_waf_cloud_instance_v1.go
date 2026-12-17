@@ -3,6 +3,7 @@ package waf
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/go-multierror"
@@ -26,7 +27,7 @@ func ResourceWafCloudInstanceV1() *schema.Resource {
 		DeleteContext: resourceCloudInstanceDelete,
 
 		Importer: &schema.ResourceImporter{
-			StateContext: schema.ImportStatePassthroughContext,
+			StateContext: importCloudInstance,
 		},
 
 		Timeouts: &schema.ResourceTimeout{
@@ -101,6 +102,26 @@ func resourceCloudInstanceCreate(ctx context.Context, d *schema.ResourceData, me
 	return resourceCloudInstanceRead(ctx, d, meta)
 }
 
+func importCloudInstance(ctx context.Context, d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
+	parts := strings.Split(d.Id(), "/")
+	if len(parts) == 1 && parts[0] != "" {
+		return schema.ImportStatePassthroughContext(ctx, d, meta)
+	}
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" || strings.TrimSpace(parts[0]) != parts[0] ||
+		strings.TrimSpace(parts[1]) != parts[1] {
+		return nil, fmt.Errorf("import ID must be <resource_id> or <resource_id>/<enterprise_project_id>")
+	}
+
+	if err := d.Set("enterprise_project_id", parts[1]); err != nil {
+		return nil, err
+	}
+	if err := d.Set("website", "dt"); err != nil {
+		return nil, err
+	}
+	d.SetId(parts[0])
+	return schema.ImportStatePassthroughContext(ctx, d, meta)
+}
+
 func resourceCloudInstanceRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	config := meta.(*cfg.Config)
 	client, err := common.ClientFromCtx(ctx, keyClientV1, func() (*golangsdk.ServiceClient, error) {
@@ -110,7 +131,7 @@ func resourceCloudInstanceRead(ctx context.Context, d *schema.ResourceData, meta
 		return fmterr.Errorf(errCreationV1DedicatedClient, err)
 	}
 
-	subscription, err := cloud.Get(client)
+	subscription, err := cloud.GetWithEpsID(client, config.GetEnterpriseProjectID(d))
 	if err != nil {
 		return common.CheckDeletedDiag(d, err, "cloud WAF")
 	}
@@ -125,10 +146,9 @@ func resourceCloudInstanceRead(ctx context.Context, d *schema.ResourceData, meta
 		d.Set("resource_spec_code", res.ResourceSpecCode),
 		d.Set("status", res.Status),
 	)
-	if err = mErr.ErrorOrNil(); err != nil {
+	if err := mErr.ErrorOrNil(); err != nil {
 		return diag.Errorf("error saving cloud WAF fields: %s", err)
 	}
-
 	return nil
 }
 

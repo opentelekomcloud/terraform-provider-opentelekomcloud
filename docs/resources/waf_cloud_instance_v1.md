@@ -36,6 +36,7 @@ The following arguments are supported:
   The current API expects the cloud website value, for example `dt`.
 
 * `enterprise_project_id` - (Optional, ForceNew, String) The ID of the enterprise project to which the cloud WAF belongs.
+  Defaults to the provider's enterprise project ID when configured.
 
 ## Attributes Reference
 
@@ -67,3 +68,12 @@ terraform import opentelekomcloud_waf_cloud_instance_v1.cloud_1 239a19866000479b
 
 -> **Note:** The API does not return the `website` argument on read. After import, keep `website` in your Terraform configuration to avoid drift.
 The API also does not return `charging_mode`; keep it in configuration as `postPaid`.
+
+For an enterprise project, import with the subscription resource ID and the enterprise project ID:
+
+```shell
+terraform import opentelekomcloud_waf_cloud_instance_v1.cloud_1 239a19866000479b8d22d4954980f790/ENTERPRISE_PROJECT_ID
+```
+
+Set the same `enterprise_project_id` and `website = "dt"` in the resource configuration before import. This import
+format initializes `website` to `dt` and verifies the subscription ID in the specified enterprise project.
