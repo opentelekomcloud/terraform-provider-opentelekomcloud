@@ -90,7 +90,7 @@ func resourceVpcSecGroupV3Create(ctx context.Context, d *schema.ResourceData, me
 		SecurityGroup: group.SecurityGroupOptions{
 			Name:                d.Get("name").(string),
 			Description:         d.Get("description").(string),
-			EnterpriseProjectId: d.Get("enterprise_project_id").(string),
+			EnterpriseProjectId: config.GetEnterpriseProjectID(d),
 			Tags:                getVpcSecGroupTags(d),
 		},
 	}

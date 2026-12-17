@@ -410,7 +410,7 @@ func resourceLoadBalancerV3Create(ctx context.Context, d *schema.ResourceData, m
 		IpTargetEnable:           &ipTargetEnable,
 		DeletionProtectionEnable: &deletionProtection,
 		IpV6VipSubnetID:          d.Get("ipv6_vip_subnet_id").(string),
-		EnterpriseProjectID:      d.Get("enterprise_project_id").(string),
+		EnterpriseProjectID:      config.GetEnterpriseProjectID(d),
 		ChargeMode:               d.Get("charge_mode").(string),
 		ProtectionStatus:         d.Get("protection_status").(string),
 		ProtectionReason:         d.Get("protection_reason").(string),

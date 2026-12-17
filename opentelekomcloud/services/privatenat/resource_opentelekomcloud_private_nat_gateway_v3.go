@@ -134,7 +134,7 @@ func resourcePrivateNatGatewayV3Create(ctx context.Context, d *schema.ResourceDa
 		Spec:                d.Get("spec").(string),
 		DownlinkVpcs:        getDownlinkVpcs(d),
 		Tags:                getGatewayTags(d),
-		EnterpriseProjectID: d.Get("enterprise_project_id").(string),
+		EnterpriseProjectID: config.GetEnterpriseProjectID(d),
 	}
 
 	createResp, err := natgateway.Create(client, createOpts)

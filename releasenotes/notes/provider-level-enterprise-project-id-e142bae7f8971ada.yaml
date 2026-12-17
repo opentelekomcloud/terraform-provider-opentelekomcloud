@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    **[CC, CES, ELB, Private NAT, TaurusDB, VPC]** Use the provider-level
+    ``enterprise_project_id`` when creating resources or setting TaurusDB quotas
+    if the resource has no enterprise project ID
+    (`#3683 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3683>`_)

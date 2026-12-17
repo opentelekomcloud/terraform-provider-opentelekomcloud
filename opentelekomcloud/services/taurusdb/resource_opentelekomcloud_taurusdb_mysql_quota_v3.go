@@ -77,7 +77,7 @@ func resourceTaurusDBV3QuotaCreateOrUpdate(ctx context.Context, d *schema.Resour
 	opts := quota.SetQuotasOpts{
 		QuotaList: []quota.SetQuota{
 			{
-				EnterpriseProjectId:   d.Get("enterprise_project_id").(string),
+				EnterpriseProjectId:   config.GetEnterpriseProjectID(d),
 				EnterpriseProjectName: d.Get("enterprise_project_name").(string),
 				InstanceQuota:         d.Get("instance_quota").(int),
 				VcpusQuota:            d.Get("vcpus_quota").(int),

@@ -387,7 +387,7 @@ func resourceAlarmRuleV2Create(ctx context.Context, d *schema.ResourceData, meta
 		Enabled:               &alarmEnabled,
 		NotificationBeginTime: d.Get("notification_begin_time").(string),
 		NotificationEndTime:   d.Get("notification_end_time").(string),
-		EnterpriseProjectId:   d.Get("enterprise_project_id").(string),
+		EnterpriseProjectId:   config.GetEnterpriseProjectID(d),
 	}
 
 	if notificationEnabled {
