@@ -119,7 +119,7 @@ func resourceVpcIPAddressGroupV3Create(ctx context.Context, d *schema.ResourceDa
 			Name:                d.Get("name").(string),
 			Description:         d.Get("description").(string),
 			IpVersion:           d.Get("ip_version").(int),
-			EnterpriseProjectId: d.Get("enterprise_project_id").(string),
+			EnterpriseProjectId: config.GetEnterpriseProjectID(d),
 			MaxCapacity:         d.Get("max_capacity").(int),
 			IpSet:               common.ExpandToStringList(d.Get("ip_set").([]interface{})),
 			IpExtraSet:          getIpExtraSet(d),

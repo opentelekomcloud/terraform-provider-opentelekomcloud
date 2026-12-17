@@ -102,7 +102,7 @@ func resourcePrivateNatTransitIpV3Create(ctx context.Context, d *schema.Resource
 		VirSubnetID:         d.Get("virsubnet_id").(string),
 		IpAddress:           d.Get("ip_address").(string),
 		Tags:                getTransitIpTags(d),
-		EnterpriseProjectID: d.Get("enterprise_project_id").(string),
+		EnterpriseProjectID: config.GetEnterpriseProjectID(d),
 	}
 
 	createResp, err := transitip.Create(client, createOpts)

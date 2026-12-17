@@ -192,7 +192,7 @@ func resourceCcGlobalConnectionBandwidthV3Create(ctx context.Context, d *schema.
 		Description:         d.Get("description").(string),
 		Bordercross:         pointerto.Bool(d.Get("bordercross").(bool)),
 		Type:                d.Get("type").(string),
-		EnterpriseProjectId: d.Get("enterprise_project_id").(string),
+		EnterpriseProjectId: config.GetEnterpriseProjectID(d),
 		ChargeMode:          d.Get("charge_mode").(string),
 		Size:                d.Get("size").(int),
 		SlaLevel:            d.Get("sla_level").(string),

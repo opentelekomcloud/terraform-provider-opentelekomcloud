@@ -91,7 +91,7 @@ func resourceCcCentralNetworkV3Create(ctx context.Context, d *schema.ResourceDat
 	createOpts := central_network.CreateOpts{
 		Name:                d.Get("name").(string),
 		Description:         d.Get("description").(string),
-		EnterpriseProjectId: d.Get("enterprise_project_id").(string),
+		EnterpriseProjectId: config.GetEnterpriseProjectID(d),
 	}
 
 	created, err := central_network.Create(client, createOpts)

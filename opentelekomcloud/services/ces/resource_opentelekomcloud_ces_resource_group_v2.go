@@ -125,7 +125,7 @@ func resourceResourceGroupV2Create(ctx context.Context, d *schema.ResourceData, 
 	createOpts := resourcegroups.CreateOpts{
 		GroupName:           d.Get("name").(string),
 		Type:                d.Get("type").(string),
-		EnterpriseProjectId: d.Get("enterprise_project_id").(string),
+		EnterpriseProjectId: config.GetEnterpriseProjectID(d),
 		Tags:                buildResourceGroupTags(d.Get("tags").(map[string]interface{})),
 		AssociationEpIds:    expandToStringList(d.Get("associated_eps_ids").([]interface{})),
 	}
