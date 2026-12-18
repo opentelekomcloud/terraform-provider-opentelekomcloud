@@ -144,7 +144,7 @@ func TestAccWafDedicatedDomainV1_timeoutConfig(t *testing.T) {
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "domain", fmt.Sprintf("www.%s.com", hostName)),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "false"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "server.#", "2"),
-					resource.TestCheckResourceAttr(wafdDomainResourceName, "timeout_config.0.connect_timeout", "200"),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "timeout_config.0.connect_timeout", "180"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "timeout_config.0.read_timeout", "100"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "timeout_config.0.send_timeout", "50"),
 				),
@@ -482,7 +482,7 @@ resource "opentelekomcloud_waf_dedicated_domain_v1" "domain_1" {
     vpc_id          = data.opentelekomcloud_vpc_subnet_v1.shared_subnet.vpc_id
   }
   timeout_config {
-    connect_timeout = 200
+    connect_timeout = 180
     read_timeout    = 100
     send_timeout    = 50
   }
