@@ -162,6 +162,10 @@ func ResourceWafDedicatedDomain() *schema.Resource {
 				Type:     schema.TypeBool,
 				Optional: true,
 				Default:  false,
+				// In ELB access mode the service always enables proxy, regardless of the requested value.
+				DiffSuppressFunc: func(_, _, _ string, d *schema.ResourceData) bool {
+					return d.Id() != "" && d.Get("mode").(string) == wafDedicatedDomainModeElb
+				},
 			},
 			"keep_policy": {
 				Type:     schema.TypeBool,
@@ -316,8 +320,6 @@ func resourceWafDedicatedDomainV1Create(ctx context.Context, d *schema.ResourceD
 		Description:     d.Get("description").(string),
 	}
 	if mode == wafDedicatedDomainModeElb {
-		// proxy is always sent: when omitted, the ELB-mode API defaults it to true,
-		// which conflicts with the schema default of false.
 		opts.Mode = mode
 		opts.LoadbalancerId = d.Get("loadbalancer_id").(string)
 		opts.ListenerId = d.Get("listener_id").(string)

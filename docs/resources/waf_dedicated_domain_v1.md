@@ -164,6 +164,7 @@ The following arguments are supported:
   will be created automatically.
 
 * `proxy` - (Optional) Specifies whether a proxy is configured. Default value is `false`.
+  In ELB access mode the service always enables the proxy, so this value is ignored and differences are suppressed.
 
   -> **NOTE:** WAF forwards only HTTP/S traffic. So WAF cannot serve your non-HTTP/S traffic, such as UDP, SMTP, FTP,
   and basically all other non-HTTP/S traffic. If a proxy such as public network ELB (or Nginx) has been used, set
