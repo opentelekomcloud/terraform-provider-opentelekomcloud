@@ -1,0 +1,7 @@
+---
+features:
+  - |
+    **[WAF]** Add ``website_name`` and ``description`` to ``opentelekomcloud_waf_dedicated_domain_v1``.
+  - |
+    **[WAF]** Support ELB access mode in ``opentelekomcloud_waf_dedicated_domain_v1``: ``server`` is now optional
+    and new ``mode``, ``loadbalancer_id``, ``listener_id``, ``protocol_port`` and ``pool_ids`` attributes are added.
