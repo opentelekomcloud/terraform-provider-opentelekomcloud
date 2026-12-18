@@ -225,6 +225,7 @@ func TestAccWafDedicatedDomainV1_elb(t *testing.T) {
 						"opentelekomcloud_lb_listener_v3.listener_1", "id"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "protocol_port", "80"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "website_name", "elb-site"),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "false"),
 				),
 			},
 			{
