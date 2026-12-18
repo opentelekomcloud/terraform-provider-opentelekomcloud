@@ -6,9 +6,11 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/opentelekomcloud/gophertelekomcloud/openstack/common/pointerto"
@@ -25,6 +27,8 @@ import (
 const (
 	// protectStatusEnable 1: protection status enabled.
 	protectStatusEnable = 1
+
+	wafDedicatedDomainModeElb = "elb-shared"
 )
 
 func ResourceWafDedicatedDomain() *schema.Resource {
@@ -36,6 +40,10 @@ func ResourceWafDedicatedDomain() *schema.Resource {
 
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
+		},
+
+		Timeouts: &schema.ResourceTimeout{
+			Delete: schema.DefaultTimeout(10 * time.Minute),
 		},
 
 		Schema: map[string]*schema.Schema{
@@ -50,11 +58,23 @@ func ResourceWafDedicatedDomain() *schema.Resource {
 				Required: true,
 				ForceNew: true,
 			},
+			"website_name": {
+				Type:     schema.TypeString,
+				Optional: true,
+				Computed: true,
+			},
+			"description": {
+				Type:     schema.TypeString,
+				Optional: true,
+				Computed: true,
+			},
 			"server": {
-				Type:     schema.TypeList,
-				Required: true,
-				ForceNew: true,
-				MaxItems: 80,
+				Type:          schema.TypeList,
+				Optional:      true,
+				Computed:      true,
+				ForceNew:      true,
+				MaxItems:      80,
+				ConflictsWith: []string{"mode"},
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"client_protocol": {
@@ -94,6 +114,41 @@ func ResourceWafDedicatedDomain() *schema.Resource {
 					},
 				},
 			},
+			"mode": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				ForceNew:     true,
+				ValidateFunc: validation.StringInSlice([]string{wafDedicatedDomainModeElb}, false),
+				RequiredWith: []string{"loadbalancer_id"},
+			},
+			"loadbalancer_id": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				ForceNew:     true,
+				RequiredWith: []string{"mode"},
+			},
+			"listener_id": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				ForceNew:     true,
+				RequiredWith: []string{"mode"},
+			},
+			"protocol_port": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ForceNew:     true,
+				ValidateFunc: validation.IntBetween(0, 65535),
+				RequiredWith: []string{"mode"},
+			},
+			"pool_ids": {
+				Type:     schema.TypeList,
+				Computed: true,
+				Elem:     &schema.Schema{Type: schema.TypeString},
+			},
 			"certificate_id": {
 				Type:     schema.TypeString,
 				Optional: true,
@@ -107,6 +162,10 @@ func ResourceWafDedicatedDomain() *schema.Resource {
 				Type:     schema.TypeBool,
 				Optional: true,
 				Default:  false,
+				// In ELB access mode the service always enables proxy, regardless of the requested value.
+				DiffSuppressFunc: func(_, _, _ string, d *schema.ResourceData) bool {
+					return d.Id() != "" && d.Get("mode").(string) == wafDedicatedDomainModeElb
+				},
 			},
 			"keep_policy": {
 				Type:     schema.TypeBool,
@@ -219,18 +278,25 @@ func resourceWafDedicatedDomainV1Create(ctx context.Context, d *schema.ResourceD
 		return fmterr.Errorf(errCreationV1DedicatedClient, err)
 	}
 
+	mode := d.Get("mode").(string)
 	servers := d.Get("server").([]interface{})
-	serverOpts := make([]domains.PremiumWafServer, len(servers))
-	for i, v := range servers {
+	if mode != wafDedicatedDomainModeElb && len(servers) == 0 {
+		return fmterr.Errorf("`server` is required when `mode` is not %q", wafDedicatedDomainModeElb)
+	}
+	if d.Get("listener_id").(string) != "" && d.GetRawConfig().GetAttr("protocol_port").IsNull() {
+		return fmterr.Errorf("`protocol_port` must be set to the listener port when `listener_id` is specified")
+	}
+	var serverOpts []domains.PremiumWafServer
+	for _, v := range servers {
 		s := v.(map[string]interface{})
-		serverOpts[i] = domains.PremiumWafServer{
+		serverOpts = append(serverOpts, domains.PremiumWafServer{
 			FrontProtocol: s["client_protocol"].(string),
 			BackProtocol:  s["server_protocol"].(string),
 			Address:       s["address"].(string),
 			Port:          s["port"].(int),
 			Type:          s["type"].(string),
 			VpcId:         s["vpc_id"].(string),
-		}
+		})
 	}
 
 	certificateId := d.Get("certificate_id").(string)
@@ -250,6 +316,15 @@ func resourceWafDedicatedDomainV1Create(ctx context.Context, d *schema.ResourceD
 		Proxy:           &proxy,
 		PolicyId:        d.Get("policy_id").(string),
 		Server:          serverOpts,
+		WebTag:          d.Get("website_name").(string),
+		Description:     d.Get("description").(string),
+	}
+	if mode == wafDedicatedDomainModeElb {
+		opts.Mode = mode
+		opts.LoadbalancerId = d.Get("loadbalancer_id").(string)
+		opts.ListenerId = d.Get("listener_id").(string)
+		// A protocol_port of 0 is meaningful: it protects all listeners of the load balancer.
+		opts.ProtocolPort = pointerto.Int(d.Get("protocol_port").(int))
 	}
 
 	domain, err := domains.Create(client, opts)
@@ -303,7 +378,14 @@ func resourceWafDedicatedDomainV1Read(ctx context.Context, d *schema.ResourceDat
 	mErr := multierror.Append(nil,
 		d.Set("region", config.GetRegion(d)),
 		d.Set("domain", domain.Hostname),
+		d.Set("website_name", domain.WebTag),
+		d.Set("description", domain.Description),
 		d.Set("server", buildDomainServerAttributes(domain)),
+		d.Set("mode", domain.Mode),
+		d.Set("loadbalancer_id", domain.LoadbalancerId),
+		d.Set("listener_id", domain.ListenerId),
+		d.Set("protocol_port", domain.ProtocolPort),
+		d.Set("pool_ids", domain.PoolIds),
 		d.Set("certificate_id", domain.CertificateId),
 		d.Set("certificate_name", domain.CertificateName),
 		d.Set("policy_id", domain.PolicyId),
@@ -391,6 +473,14 @@ func resourceWafDedicatedDomainV1Update(ctx context.Context, d *schema.ResourceD
 		if err := updateWafDedicatedDomain(client, d); err != nil {
 			return fmterr.Errorf("error updating OpenTelekomCloud WAF dedicated domain: %s", err)
 		}
+	} else if d.HasChanges("website_name", "description") {
+		_, err := domains.UpdateMetadata(client, d.Id(), domains.UpdateMetadataOpts{
+			WebTag:      d.Get("website_name").(string),
+			Description: d.Get("description").(string),
+		})
+		if err != nil {
+			return fmterr.Errorf("error updating OpenTelekomCloud WAF dedicated domain metadata: %s", err)
+		}
 	}
 
 	if d.HasChanges("protect_status") {
@@ -450,14 +540,45 @@ func resourceWafDedicatedDomainV1Delete(ctx context.Context, d *schema.ResourceD
 		return fmterr.Errorf("error deleting OpenTelekomCloud WAF dedicated domain: %s", err)
 	}
 
+	stateConf := &resource.StateChangeConf{
+		Pending:      []string{"PENDING"},
+		Target:       []string{"DELETED"},
+		Refresh:      waitForWafDedicatedDomainDeleted(client, d.Id()),
+		Timeout:      d.Timeout(schema.TimeoutDelete),
+		Delay:        5 * time.Second,
+		PollInterval: 5 * time.Second,
+	}
+	if _, err := stateConf.WaitForStateContext(ctx); err != nil {
+		return fmterr.Errorf("error waiting for OpenTelekomCloud WAF dedicated domain (%s) to be deleted: %s", d.Id(), err)
+	}
+
 	d.SetId("")
 	return nil
 }
 
+func waitForWafDedicatedDomainDeleted(client *golangsdk.ServiceClient, id string) resource.StateRefreshFunc {
+	return func() (interface{}, string, error) {
+		domain, err := domains.Get(client, id)
+		if err != nil {
+			if _, ok := err.(golangsdk.ErrDefault404); ok {
+				return id, "DELETED", nil
+			}
+			// WAF may also report a deleted resource as 400 WAF.00014001 (resource.not.found).
+			if e, ok := err.(golangsdk.ErrDefault400); ok && strings.Contains(string(e.Body), "WAF.00014001") {
+				return id, "DELETED", nil
+			}
+			return nil, "", err
+		}
+		return domain, "PENDING", nil
+	}
+}
+
 func updateWafDedicatedDomain(client *golangsdk.ServiceClient, d *schema.ResourceData) error {
 	updateOpts := domains.UpdateOpts{
-		Tls:    d.Get("tls").(string),
-		Cipher: d.Get("cipher").(string),
+		Tls:         d.Get("tls").(string),
+		Cipher:      d.Get("cipher").(string),
+		WebTag:      d.Get("website_name").(string),
+		Description: d.Get("description").(string),
 	}
 
 	if d.HasChange("proxy") && !d.IsNewResource() {
