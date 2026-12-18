@@ -5,3 +5,6 @@ features:
   - |
     **[WAF]** Support ELB access mode in ``opentelekomcloud_waf_dedicated_domain_v1``: ``server`` is now optional
     and new ``mode``, ``loadbalancer_id``, ``listener_id``, ``protocol_port`` and ``pool_ids`` attributes are added.
+fixes:
+  - |
+    **[WAF]** Wait for ``opentelekomcloud_waf_dedicated_domain_v1`` deletion to complete before returning.

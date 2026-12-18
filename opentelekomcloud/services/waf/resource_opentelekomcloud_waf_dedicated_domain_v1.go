@@ -6,9 +6,11 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/opentelekomcloud/gophertelekomcloud/openstack/common/pointerto"
@@ -38,6 +40,10 @@ func ResourceWafDedicatedDomain() *schema.Resource {
 
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
+		},
+
+		Timeouts: &schema.ResourceTimeout{
+			Delete: schema.DefaultTimeout(10 * time.Minute),
 		},
 
 		Schema: map[string]*schema.Schema{
@@ -534,8 +540,37 @@ func resourceWafDedicatedDomainV1Delete(ctx context.Context, d *schema.ResourceD
 		return fmterr.Errorf("error deleting OpenTelekomCloud WAF dedicated domain: %s", err)
 	}
 
+	stateConf := &resource.StateChangeConf{
+		Pending:      []string{"PENDING"},
+		Target:       []string{"DELETED"},
+		Refresh:      waitForWafDedicatedDomainDeleted(client, d.Id()),
+		Timeout:      d.Timeout(schema.TimeoutDelete),
+		Delay:        5 * time.Second,
+		PollInterval: 5 * time.Second,
+	}
+	if _, err := stateConf.WaitForStateContext(ctx); err != nil {
+		return fmterr.Errorf("error waiting for OpenTelekomCloud WAF dedicated domain (%s) to be deleted: %s", d.Id(), err)
+	}
+
 	d.SetId("")
 	return nil
+}
+
+func waitForWafDedicatedDomainDeleted(client *golangsdk.ServiceClient, id string) resource.StateRefreshFunc {
+	return func() (interface{}, string, error) {
+		domain, err := domains.Get(client, id)
+		if err != nil {
+			if _, ok := err.(golangsdk.ErrDefault404); ok {
+				return id, "DELETED", nil
+			}
+			// WAF may also report a deleted resource as 400 WAF.00014001 (resource.not.found).
+			if e, ok := err.(golangsdk.ErrDefault400); ok && strings.Contains(string(e.Body), "WAF.00014001") {
+				return id, "DELETED", nil
+			}
+			return nil, "", err
+		}
+		return domain, "PENDING", nil
+	}
 }
 
 func updateWafDedicatedDomain(client *golangsdk.ServiceClient, d *schema.ResourceData) error {

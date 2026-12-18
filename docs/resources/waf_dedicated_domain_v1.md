@@ -243,6 +243,12 @@ The following attributes are exported:
 
 * `created_at` - Timestamp when the dedicated WAF domain was created.
 
+## Timeouts
+
+This resource provides the following timeouts configuration options:
+
+* `delete` - Default is 10 minutes.
+
 ## Import
 
 WAF dedicated domain can be imported using the `id`, e.g.
