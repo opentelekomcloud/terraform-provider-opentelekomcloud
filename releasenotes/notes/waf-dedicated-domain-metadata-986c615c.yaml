@@ -1,10 +1,8 @@
 ---
 features:
   - |
-    **[WAF]** Add ``website_name`` and ``description`` to ``opentelekomcloud_waf_dedicated_domain_v1``.
+    **[WAF]** Add ``website_name`` and ``description`` to ``opentelekomcloud_waf_dedicated_domain_v1``
+    (`#3684 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3684>`_)
   - |
-    **[WAF]** Support ELB access mode in ``opentelekomcloud_waf_dedicated_domain_v1``: ``server`` is now optional
-    and new ``mode``, ``loadbalancer_id``, ``listener_id``, ``protocol_port`` and ``pool_ids`` attributes are added.
-fixes:
-  - |
-    **[WAF]** Wait for ``opentelekomcloud_waf_dedicated_domain_v1`` deletion to complete before returning.
+    **[WAF]** Support ELB access mode in ``opentelekomcloud_waf_dedicated_domain_v1``
+    (`#3684 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3684>`_)

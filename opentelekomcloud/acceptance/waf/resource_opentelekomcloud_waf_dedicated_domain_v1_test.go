@@ -307,11 +307,11 @@ resource "opentelekomcloud_waf_dedicated_policy_v1" "policy_1" {
 }
 
 resource "opentelekomcloud_waf_dedicated_domain_v1" "domain_1" {
-  domain      = "www.%s.com"
+  domain       = "www.%s.com"
   website_name = "initial-site"
   description  = "initial description"
-  keep_policy = true
-  proxy       = true
+  keep_policy  = true
+  proxy        = true
 
   policy_id = opentelekomcloud_waf_dedicated_policy_v1.policy_1.id
 
@@ -347,11 +347,11 @@ resource "opentelekomcloud_waf_dedicated_policy_v1" "policy_1" {
 }
 
 resource "opentelekomcloud_waf_dedicated_domain_v1" "domain_1" {
-  domain      = "www.%s.com"
+  domain       = "www.%s.com"
   website_name = "updated-site"
   description  = "updated description"
-  keep_policy = false
-  proxy       = false
+  keep_policy  = false
+  proxy        = false
 
   server {
     client_protocol = "HTTP"
