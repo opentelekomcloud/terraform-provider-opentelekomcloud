@@ -1,0 +1,4 @@
+---
+other:
+  - |
+    **[FGS]** Document VPC access (`vpc_id`, `network_id`) with example in ``resource/opentelekomcloud_fgs_function_v2`` (`#3685 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3685>`_)
