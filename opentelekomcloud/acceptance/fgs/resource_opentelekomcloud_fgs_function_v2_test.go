@@ -684,6 +684,89 @@ resource "opentelekomcloud_fgs_function_v2" "create_without_vpc_access" {
 `, common.DataSourceSubnet, rName, common.OTC_BUILD_IMAGE_URL_UPDATED)
 }
 
+func TestAccFgsV2Function_vpcAccess(t *testing.T) {
+	var f function.FuncGraph
+	randName := fmt.Sprintf("fgs-acc-%s", acctest.RandString(5))
+	resourceName := "opentelekomcloud_fgs_function_v2.test"
+	subnetName := "data.opentelekomcloud_vpc_subnet_v1.shared_subnet"
+
+	rc := common.InitResourceCheck(
+		resourceName,
+		&f,
+		getResourceObj,
+	)
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:          func() { common.TestAccPreCheck(t) },
+		ProviderFactories: common.TestAccProviderFactories,
+		CheckDestroy:      rc.CheckResourceDestroy(),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccFgsV2Function_vpcAccess(randName),
+				Check: resource.ComposeTestCheckFunc(
+					rc.CheckResourceExists(),
+					resource.TestCheckResourceAttrPair(resourceName, "vpc_id", subnetName, "vpc_id"),
+					resource.TestCheckResourceAttrPair(resourceName, "network_id", subnetName, "network_id"),
+				),
+			},
+			{
+				ResourceName:      resourceName,
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"app",
+					"func_code",
+					"agency",
+				},
+			},
+			{
+				Config: testAccFgsV2Function_vpcAccessDisabled(randName),
+				Check: resource.ComposeTestCheckFunc(
+					rc.CheckResourceExists(),
+					resource.TestCheckResourceAttr(resourceName, "vpc_id", ""),
+					resource.TestCheckResourceAttr(resourceName, "network_id", ""),
+				),
+			},
+		},
+	})
+}
+
+func testAccFgsV2Function_vpcAccess(rName string) string {
+	return fmt.Sprintf(`
+%[1]s
+
+resource "opentelekomcloud_fgs_function_v2" "test" {
+  name        = "%[2]s"
+  app         = "default"
+  handler     = "index.handler"
+  memory_size = 128
+  timeout     = 3
+  runtime     = "Python3.9"
+  code_type   = "inline"
+  func_code   = "aW1wb3J0IGpzb24KZGVmIGhhbmRsZXIgKGV2ZW50LCBjb250ZXh0KToKICAgIG91dHB1dCA9ICdIZWxsbyBtZXNzYWdlOiAnICsganNvbi5kdW1wcyhldmVudCkKICAgIHJldHVybiBvdXRwdXQ="
+  agency      = "fg_agency"
+  vpc_id      = data.opentelekomcloud_vpc_subnet_v1.shared_subnet.vpc_id
+  network_id  = data.opentelekomcloud_vpc_subnet_v1.shared_subnet.network_id
+}
+`, common.DataSourceSubnet, rName)
+}
+
+func testAccFgsV2Function_vpcAccessDisabled(rName string) string {
+	return fmt.Sprintf(`
+resource "opentelekomcloud_fgs_function_v2" "test" {
+  name        = "%s"
+  app         = "default"
+  handler     = "index.handler"
+  memory_size = 128
+  timeout     = 3
+  runtime     = "Python3.9"
+  code_type   = "inline"
+  func_code   = "aW1wb3J0IGpzb24KZGVmIGhhbmRsZXIgKGV2ZW50LCBjb250ZXh0KToKICAgIG91dHB1dCA9ICdIZWxsbyBtZXNzYWdlOiAnICsganNvbi5kdW1wcyhldmVudCkKICAgIHJldHVybiBvdXRwdXQ="
+  agency      = "fg_agency"
+}
+`, rName)
+}
+
 func TestAccFgsV2Function_strategy(t *testing.T) {
 	var (
 		f function.FuncGraph

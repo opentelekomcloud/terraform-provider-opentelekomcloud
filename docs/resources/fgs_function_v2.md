@@ -213,6 +213,44 @@ resource "opentelekomcloud_fgs_function_v2" "test" {
 }
 ```
 
+### Create function with VPC access
+
+The function sends its outbound traffic through the specified VPC subnet (**VPC Access** in the console).
+The `agency` must have the **VPC Administrator** permission.
+
+```hcl
+variable "function_name" {}
+variable "function_codes" {}
+variable "agency_name" {}
+
+resource "opentelekomcloud_vpc_v1" "vpc" {
+  name = "fgs-vpc"
+  cidr = "192.168.0.0/16"
+}
+
+resource "opentelekomcloud_vpc_subnet_v1" "subnet" {
+  name       = "fgs-subnet"
+  cidr       = "192.168.0.0/24"
+  gateway_ip = "192.168.0.1"
+  vpc_id     = opentelekomcloud_vpc_v1.vpc.id
+}
+
+resource "opentelekomcloud_fgs_function_v2" "test" {
+  name        = var.function_name
+  app         = "default"
+  agency      = var.agency_name
+  handler     = "index.handler"
+  memory_size = 128
+  timeout     = 3
+  runtime     = "Python3.9"
+  code_type   = "inline"
+  func_code   = base64encode(var.function_codes)
+
+  vpc_id     = opentelekomcloud_vpc_v1.vpc.id
+  network_id = opentelekomcloud_vpc_subnet_v1.subnet.id
+}
+```
+
 ## Argument Reference
 
 The following arguments are supported:
@@ -300,9 +338,15 @@ The following arguments are supported:
 * `initializer_timeout` - (Optional, Int) Specifies the maximum duration the function can be initialized. Value range:
   1s to 300s.
 
-* `vpc_id` - (Optional, String) Specifies the ID of VPC.
+* `vpc_id` - (Optional, String) Specifies the ID of the VPC used for the function outbound traffic
+  (**VPC Access** in the console). Required together with `network_id`.
+  Removing `vpc_id` and `network_id` disables the VPC access.
 
-* `network_id` - (Optional, String) Specifies the network ID of subnet.
+  -> The `agency` with the **VPC Administrator** permission is required to enable VPC access. To keep public network
+  access with VPC access enabled, configure a NAT gateway with an EIP for the VPC.
+
+* `network_id` - (Optional, String) Specifies the ID of the VPC subnet (the `id` of `opentelekomcloud_vpc_subnet_v1`)
+  used for the function outbound traffic. Required together with `vpc_id`.
 
 * `mount_user_id` - (Optional, Int) Specifies the user ID, a non-0 integer from `–1` to `65,534`.
   Defaults to `-1`.
