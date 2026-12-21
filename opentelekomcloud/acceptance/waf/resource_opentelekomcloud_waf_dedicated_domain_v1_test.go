@@ -3,12 +3,12 @@ package acceptance
 import (
 	"fmt"
 	"log"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-	golangsdk "github.com/opentelekomcloud/gophertelekomcloud"
 	domains "github.com/opentelekomcloud/gophertelekomcloud/openstack/waf-premium/v1/hosts"
 	"github.com/opentelekomcloud/terraform-provider-opentelekomcloud/opentelekomcloud/acceptance/common"
 	"github.com/opentelekomcloud/terraform-provider-opentelekomcloud/opentelekomcloud/acceptance/env"
@@ -20,17 +20,19 @@ const wafdDomainResourceName = "opentelekomcloud_waf_dedicated_domain_v1.domain_
 func TestAccWafDedicatedDomainV1_basic(t *testing.T) {
 	var domain domains.Host
 	var hostName = fmt.Sprintf("wafd%s", acctest.RandString(5))
+	rc := common.InitResourceCheck(wafdDomainResourceName, &domain, getWafDedicatedDomainResourceFunc)
 	log.Printf("[DEBUG] The opentelekomcloud Waf dedicated instance test running in '%s' region.", env.OS_REGION_NAME)
 	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { common.TestAccPreCheck(t) },
 		ProviderFactories: common.TestAccProviderFactories,
-		CheckDestroy:      testAccCheckWafDedicateDomainV1Destroy,
+		CheckDestroy:      rc.CheckResourceDestroy(),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccWafDedicatedDomainV1_basic(hostName),
 				Check: resource.ComposeTestCheckFunc(
-					testAccCheckWafDedicatedDomainV1Exists(
-						wafdDomainResourceName, &domain),
+					rc.CheckResourceExists(),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "website_name", "initial-site"),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "description", "initial description"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "domain", fmt.Sprintf("www.%s.com", hostName)),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "true"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "server.#", "1"),
@@ -43,10 +45,19 @@ func TestAccWafDedicatedDomainV1_basic(t *testing.T) {
 				),
 			},
 			{
+				Config: testAccWafDedicatedDomainV1_metadataUpdate(hostName),
+				Check: resource.ComposeTestCheckFunc(
+					rc.CheckResourceExists(),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "website_name", "updated-site"),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "description", "updated description"),
+				),
+			},
+			{
 				Config: testAccWafDedicatedDomainV1_basicUpdate(hostName),
 				Check: resource.ComposeTestCheckFunc(
-					testAccCheckWafDedicatedDomainV1Exists(
-						wafdDomainResourceName, &domain),
+					rc.CheckResourceExists(),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "website_name", "updated-site"),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "description", "updated description"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "domain", fmt.Sprintf("www.%s.com", hostName)),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "false"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "server.#", "2"),
@@ -65,8 +76,7 @@ func TestAccWafDedicatedDomainV1_basic(t *testing.T) {
 			{
 				Config: testAccWafDedicatedDomainV1_cert(hostName),
 				Check: resource.ComposeTestCheckFunc(
-					testAccCheckWafDedicatedDomainV1Exists(
-						wafdDomainResourceName, &domain),
+					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "domain", fmt.Sprintf("www.%s.com", hostName)),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "false"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "tls", "TLS v1.1"),
@@ -82,8 +92,7 @@ func TestAccWafDedicatedDomainV1_basic(t *testing.T) {
 			{
 				Config: testAccWafDedicatedDomainV1_certUpdate(hostName),
 				Check: resource.ComposeTestCheckFunc(
-					testAccCheckWafDedicatedDomainV1Exists(
-						wafdDomainResourceName, &domain),
+					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "domain", fmt.Sprintf("www.%s.com", hostName)),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "true"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "tls", "TLS v1.2"),
@@ -112,17 +121,17 @@ func TestAccWafDedicatedDomainV1_basic(t *testing.T) {
 func TestAccWafDedicatedDomainV1_timeoutConfig(t *testing.T) {
 	var domain domains.Host
 	var hostName = fmt.Sprintf("wafd%s", acctest.RandString(5))
+	rc := common.InitResourceCheck(wafdDomainResourceName, &domain, getWafDedicatedDomainResourceFunc)
 	log.Printf("[DEBUG] The opentelekomcloud Waf dedicated instance test running in '%s' region.", env.OS_REGION_NAME)
 	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { common.TestAccPreCheck(t) },
 		ProviderFactories: common.TestAccProviderFactories,
-		CheckDestroy:      testAccCheckWafDedicateDomainV1Destroy,
+		CheckDestroy:      rc.CheckResourceDestroy(),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccWafDedicatedDomainV1_basicUpdate(hostName),
 				Check: resource.ComposeTestCheckFunc(
-					testAccCheckWafDedicatedDomainV1Exists(
-						wafdDomainResourceName, &domain),
+					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "domain", fmt.Sprintf("www.%s.com", hostName)),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "false"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "server.#", "2"),
@@ -131,12 +140,11 @@ func TestAccWafDedicatedDomainV1_timeoutConfig(t *testing.T) {
 			{
 				Config: testAccWafDedicatedDomainV1_timeoutConfig(hostName),
 				Check: resource.ComposeTestCheckFunc(
-					testAccCheckWafDedicatedDomainV1Exists(
-						wafdDomainResourceName, &domain),
+					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "domain", fmt.Sprintf("www.%s.com", hostName)),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "false"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "server.#", "2"),
-					resource.TestCheckResourceAttr(wafdDomainResourceName, "timeout_config.0.connect_timeout", "200"),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "timeout_config.0.connect_timeout", "180"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "timeout_config.0.read_timeout", "100"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "timeout_config.0.send_timeout", "50"),
 				),
@@ -144,8 +152,7 @@ func TestAccWafDedicatedDomainV1_timeoutConfig(t *testing.T) {
 			{
 				Config: testAccWafDedicatedDomainV1_timeoutConfigUpdate(hostName),
 				Check: resource.ComposeTestCheckFunc(
-					testAccCheckWafDedicatedDomainV1Exists(
-						wafdDomainResourceName, &domain),
+					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "domain", fmt.Sprintf("www.%s.com", hostName)),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "false"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "server.#", "2"),
@@ -161,17 +168,17 @@ func TestAccWafDedicatedDomainV1_timeoutConfig(t *testing.T) {
 func TestAccWafDedicatedDomainV1_httpsConfig(t *testing.T) {
 	var domain domains.Host
 	var hostName = fmt.Sprintf("wafd%s", acctest.RandString(5))
+	rc := common.InitResourceCheck(wafdDomainResourceName, &domain, getWafDedicatedDomainResourceFunc)
 	log.Printf("[DEBUG] The opentelekomcloud Waf dedicated instance test running in '%s' region.", env.OS_REGION_NAME)
 	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { common.TestAccPreCheck(t) },
 		ProviderFactories: common.TestAccProviderFactories,
-		CheckDestroy:      testAccCheckWafDedicateDomainV1Destroy,
+		CheckDestroy:      rc.CheckResourceDestroy(),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccWafDedicatedDomainV1_httpsConfig(hostName),
 				Check: resource.ComposeTestCheckFunc(
-					testAccCheckWafDedicatedDomainV1Exists(
-						wafdDomainResourceName, &domain),
+					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "domain", fmt.Sprintf("www.%s.com", hostName)),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "false"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "server.#", "1"),
@@ -182,8 +189,7 @@ func TestAccWafDedicatedDomainV1_httpsConfig(t *testing.T) {
 			{
 				Config: testAccWafDedicatedDomainV1_httpsConfigUpdate(hostName),
 				Check: resource.ComposeTestCheckFunc(
-					testAccCheckWafDedicatedDomainV1Exists(
-						wafdDomainResourceName, &domain),
+					rc.CheckResourceExists(),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "domain", fmt.Sprintf("www.%s.com", hostName)),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "false"),
 					resource.TestCheckResourceAttr(wafdDomainResourceName, "server.#", "1"),
@@ -198,54 +204,90 @@ func TestAccWafDedicatedDomainV1_httpsConfig(t *testing.T) {
 	})
 }
 
-func testAccCheckWafDedicateDomainV1Destroy(s *terraform.State) error {
-	config := common.TestAccProvider.Meta().(*cfg.Config)
-	client, err := config.WafDedicatedV1Client(env.OS_REGION_NAME)
-	if err != nil {
-		return err
-	}
-
-	for _, rs := range s.RootModule().Resources {
-		if rs.Type != "opentelekomcloud_waf_dedicated_domain_v1" {
-			continue
-		}
-		_, err = domains.Get(client, rs.Primary.ID)
-		if err == nil {
-			return fmt.Errorf("waf dedicated domain (%s) still exists", rs.Primary.ID)
-		}
-		if _, ok := err.(golangsdk.ErrDefault404); !ok {
-			return err
-		}
-	}
-	return nil
+func TestAccWafDedicatedDomainV1_elb(t *testing.T) {
+	var domain domains.Host
+	var hostName = fmt.Sprintf("wafd%s", acctest.RandString(5))
+	rc := common.InitResourceCheck(wafdDomainResourceName, &domain, getWafDedicatedDomainResourceFunc)
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { common.TestAccPreCheck(t) },
+		ProviderFactories: common.TestAccProviderFactories,
+		CheckDestroy:      rc.CheckResourceDestroy(),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccWafDedicatedDomainV1_elb(hostName),
+				Check: resource.ComposeTestCheckFunc(
+					rc.CheckResourceExists(),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "domain", fmt.Sprintf("www.%s.com", hostName)),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "mode", "elb-shared"),
+					resource.TestCheckResourceAttrPair(wafdDomainResourceName, "loadbalancer_id",
+						"opentelekomcloud_lb_loadbalancer_v3.loadbalancer_1", "id"),
+					resource.TestCheckResourceAttrPair(wafdDomainResourceName, "listener_id",
+						"opentelekomcloud_lb_listener_v3.listener_1", "id"),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "protocol_port", "80"),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "website_name", "elb-site"),
+					resource.TestCheckResourceAttr(wafdDomainResourceName, "proxy", "true"),
+				),
+			},
+			{
+				ResourceName:            wafdDomainResourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"keep_policy"},
+			},
+		},
+	})
 }
 
-func testAccCheckWafDedicatedDomainV1Exists(n string, instance *domains.Host) resource.TestCheckFunc {
-	return func(s *terraform.State) error {
-		rs, ok := s.RootModule().Resources[n]
-		if !ok {
-			return fmt.Errorf("not found: %s", n)
-		}
-
-		if rs.Primary.ID == "" {
-			return fmt.Errorf("no ID is set")
-		}
-
-		config := common.TestAccProvider.Meta().(*cfg.Config)
-		client, err := config.WafDedicatedV1Client(env.OS_REGION_NAME)
-		if err != nil {
-			return err
-		}
-
-		var found *domains.Host
-		found, err = domains.Get(client, rs.Primary.ID)
-		if err != nil {
-			return err
-		}
-		*instance = *found
-
-		return nil
+func getWafDedicatedDomainResourceFunc(config *cfg.Config, state *terraform.ResourceState) (interface{}, error) {
+	client, err := config.WafDedicatedV1Client(env.OS_REGION_NAME)
+	if err != nil {
+		return nil, fmt.Errorf("error creating OpenTelekomCloud WAF dedicated client: %w", err)
 	}
+	return domains.Get(client, state.Primary.ID)
+}
+
+func testAccWafDedicatedDomainV1_metadataUpdate(name string) string {
+	config := testAccWafDedicatedDomainV1_basic(name)
+	config = strings.Replace(config, "initial-site", "updated-site", 1)
+	return strings.Replace(config, "initial description", "updated description", 1)
+}
+
+func testAccWafDedicatedDomainV1_elb(name string) string {
+	return fmt.Sprintf(`
+%s
+
+resource "opentelekomcloud_waf_cloud_instance_v1" "cloud_1" {
+  charging_mode = "postPaid"
+  website       = "dt"
+}
+
+resource "opentelekomcloud_lb_loadbalancer_v3" "loadbalancer_1" {
+  name        = "%s"
+  router_id   = data.opentelekomcloud_vpc_subnet_v1.shared_subnet.vpc_id
+  network_ids = [data.opentelekomcloud_vpc_subnet_v1.shared_subnet.network_id]
+
+  availability_zones = ["%s"]
+}
+
+resource "opentelekomcloud_lb_listener_v3" "listener_1" {
+  name            = "%s"
+  loadbalancer_id = opentelekomcloud_lb_loadbalancer_v3.loadbalancer_1.id
+  protocol        = "HTTP"
+  protocol_port   = 80
+}
+
+resource "opentelekomcloud_waf_dedicated_domain_v1" "domain_1" {
+  domain          = "www.%s.com"
+  website_name    = "elb-site"
+  keep_policy     = false
+  mode            = "elb-shared"
+  loadbalancer_id = opentelekomcloud_lb_loadbalancer_v3.loadbalancer_1.id
+  listener_id     = opentelekomcloud_lb_listener_v3.listener_1.id
+  protocol_port   = opentelekomcloud_lb_listener_v3.listener_1.protocol_port
+
+  depends_on = [opentelekomcloud_waf_cloud_instance_v1.cloud_1]
+}
+`, common.DataSourceSubnet, name, env.OS_AVAILABILITY_ZONE, name, name)
 }
 
 func testAccWafDedicatedDomainV1_basic(name string) string {
@@ -265,9 +307,11 @@ resource "opentelekomcloud_waf_dedicated_policy_v1" "policy_1" {
 }
 
 resource "opentelekomcloud_waf_dedicated_domain_v1" "domain_1" {
-  domain      = "www.%s.com"
-  keep_policy = true
-  proxy       = true
+  domain       = "www.%s.com"
+  website_name = "initial-site"
+  description  = "initial description"
+  keep_policy  = true
+  proxy        = true
 
   policy_id = opentelekomcloud_waf_dedicated_policy_v1.policy_1.id
 
@@ -303,9 +347,11 @@ resource "opentelekomcloud_waf_dedicated_policy_v1" "policy_1" {
 }
 
 resource "opentelekomcloud_waf_dedicated_domain_v1" "domain_1" {
-  domain      = "www.%s.com"
-  keep_policy = false
-  proxy       = false
+  domain       = "www.%s.com"
+  website_name = "updated-site"
+  description  = "updated description"
+  keep_policy  = false
+  proxy        = false
 
   server {
     client_protocol = "HTTP"
@@ -436,7 +482,7 @@ resource "opentelekomcloud_waf_dedicated_domain_v1" "domain_1" {
     vpc_id          = data.opentelekomcloud_vpc_subnet_v1.shared_subnet.vpc_id
   }
   timeout_config {
-    connect_timeout = 200
+    connect_timeout = 180
     read_timeout    = 100
     send_timeout    = 50
   }

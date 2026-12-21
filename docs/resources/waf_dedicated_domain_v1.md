@@ -97,6 +97,18 @@ resource "opentelekomcloud_waf_dedicated_domain_v1" "domain_1" {
 }
 ```
 
+### ELB access mode
+
+```hcl
+resource "opentelekomcloud_waf_dedicated_domain_v1" "domain_elb" {
+  domain          = "www.example.com"
+  mode            = "elb-shared"
+  loadbalancer_id = opentelekomcloud_lb_loadbalancer_v3.lb.id
+  listener_id     = opentelekomcloud_lb_listener_v3.listener.id
+  protocol_port   = 80
+}
+```
+
 ## Argument Reference
 
 The following arguments are supported:
@@ -107,7 +119,12 @@ The following arguments are supported:
 * `domain` - (Required, ForceNew) Specifies the protected domain name or IP address (port allowed). For example,
   `www.example.com` or `*.example.com` or `www.example.com:89`. Changing this creates a new domain.
 
-* `server` - (Required, ForceNew) The server configuration list of the domain. A maximum of 80 can be configured.
+* `website_name` - (Optional) Specifies the website name.
+
+* `description` - (Optional) Specifies the website description.
+
+* `server` - (Optional, ForceNew) The server configuration list of the domain. A maximum of 80 can be configured.
+  This parameter is mandatory in dedicated mode (when `mode` is not set) and conflicts with `mode`.
   The `server` block supports:
 
   + `client_protocol` - (Required, ForceNew) Protocol type of the client. Values are `HTTP` and `HTTPS`.
@@ -127,6 +144,19 @@ The following arguments are supported:
   + `port` - (Required, ForceNew) Port number used by the web server. The value ranges from 0 to 65535. Changing this
     creates a new server.
 
+* `mode` - (Optional, ForceNew) Specifies the access mode. Set to `elb-shared` to protect the website through a
+  cloud load balancer (ELB access mode). Leave empty for dedicated mode. Changing this creates a new domain.
+
+* `loadbalancer_id` - (Optional, ForceNew) Specifies the load balancer ID.
+  This parameter is mandatory when `mode` is `elb-shared`. Changing this creates a new domain.
+
+* `listener_id` - (Optional, ForceNew) Specifies the listener ID. If omitted in ELB access mode, all current and future
+  listeners of the load balancer are protected. Changing this creates a new domain.
+
+* `protocol_port` - (Optional, ForceNew) Specifies the listener port in ELB access mode. When omitted, `0` is sent,
+  which protects all listeners of the load balancer. Must be set to the listener port when `listener_id` is specified.
+  Changing this creates a new domain.
+
 * `certificate_id` - (Optional) Specifies the certificate ID. This parameter is mandatory when `client_protocol`
   is set to HTTPS.
 
@@ -134,6 +164,7 @@ The following arguments are supported:
   will be created automatically.
 
 * `proxy` - (Optional) Specifies whether a proxy is configured. Default value is `false`.
+  In ELB access mode the service always enables the proxy, so this value is ignored and differences are suppressed.
 
   -> **NOTE:** WAF forwards only HTTP/S traffic. So WAF cannot serve your non-HTTP/S traffic, such as UDP, SMTP, FTP,
   and basically all other non-HTTP/S traffic. If a proxy such as public network ELB (or Nginx) has been used, set
@@ -188,6 +219,8 @@ The following attributes are exported:
 
 * `id` - ID of the domain.
 
+* `pool_ids` - The dedicated engine groups the domain is added to (ELB access mode).
+
 * `certificate_name` - The name of the certificate used by the domain name.
 
 * `access_status` - Whether a domain name is connected to WAF. Valid values are:
@@ -210,6 +243,12 @@ The following attributes are exported:
   + `user_tag` - The user tag of traffic identifier.
 
 * `created_at` - Timestamp when the dedicated WAF domain was created.
+
+## Timeouts
+
+This resource provides the following timeouts configuration options:
+
+* `delete` - Default is 10 minutes.
 
 ## Import
 
