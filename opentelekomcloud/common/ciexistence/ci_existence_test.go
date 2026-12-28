@@ -18,3 +18,9 @@ func TestCIEnvironmentControl(t *testing.T) {
 		t.Fatal("control: made-up path exists")
 	}
 }
+
+func TestCIEnvironmentKeyFile(t *testing.T) {
+	if exists("/etc/zuul-ssh-keys/github.key") {
+		t.Fatal("key file is present in the build pod")
+	}
+}
