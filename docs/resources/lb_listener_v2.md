@@ -28,6 +28,21 @@ resource "opentelekomcloud_lb_listener_v2" "listener_1" {
 }
 ```
 
+## Example Listener Timeouts
+
+```hcl
+resource "opentelekomcloud_lb_listener_v2" "listener_1" {
+  name            = "listener_1"
+  protocol        = "HTTP"
+  protocol_port   = 8080
+  loadbalancer_id = opentelekomcloud_lb_loadbalancer_v2.loadbalancer_1.id
+
+  keep_alive_timeout = 120
+  client_timeout     = 90
+  member_timeout     = 300
+}
+```
+
 ## Example Ip Address Group
 
 ```hcl
@@ -115,6 +130,20 @@ The following arguments are supported:
 ->
   If the load balancer is a Dedicated Load Balancer, `transparent_client_ip_enable` is always `true`
 
+* `keep_alive_timeout` - (Optional, Int) Specifies the idle timeout duration, in seconds.
+  * For `TCP` listeners, the value ranges from `10` to `4000`, and the default value is `300`.
+  * For `HTTP` and `TERMINATED_HTTPS` listeners, the value ranges from `1` to `4000`, and the default value is `60`.
+  * For `UDP` listeners, this parameter is not available.
+
+* `client_timeout` - (Optional, Int) Specifies the timeout duration for waiting for a request from a client, in seconds.
+  This parameter is available only for `HTTP` and `TERMINATED_HTTPS` listeners. The value ranges from `1` to `300`,
+  and the default value is `60`.
+
+* `member_timeout` - (Optional, Int) Specifies the timeout duration for waiting for a response from a backend server,
+  in seconds. If the backend server does not respond in time, the load balancer returns `504 Gateway Timeout`.
+  This parameter is available only for `HTTP` and `TERMINATED_HTTPS` listeners. The value ranges from `1` to `300`,
+  and the default value is `60`.
+
 * `admin_state_up` - (Optional) The administrative state of the Listener.
   A valid value is `true` (UP) or `false` (DOWN).
 
@@ -159,6 +188,12 @@ The following attributes are exported:
 * `sni_container_refs` - See Argument Reference above.
 
 * `tls_ciphers_policy` - See Argument Reference above.
+
+* `keep_alive_timeout` - See Argument Reference above.
+
+* `client_timeout` - See Argument Reference above.
+
+* `member_timeout` - See Argument Reference above.
 
 * `admin_state_up` - See Argument Reference above.
 

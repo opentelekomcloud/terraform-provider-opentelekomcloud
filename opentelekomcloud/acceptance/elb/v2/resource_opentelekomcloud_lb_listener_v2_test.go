@@ -163,6 +163,48 @@ func TestAccLBV2Listener_SSLPassthrough(t *testing.T) {
 	})
 }
 
+func TestAccLBV2Listener_timeouts(t *testing.T) {
+	var listener listeners.Listener
+	resourceName := "opentelekomcloud_lb_listener_v2.listener_1"
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck: func() {
+			common.TestAccPreCheck(t)
+			qts := quotas.MultipleQuotas{
+				{Q: quotas.LoadBalancer, Count: 1},
+				{Q: quotas.LbListener, Count: 1},
+			}
+			quotas.BookMany(t, qts)
+		},
+		ProviderFactories: common.TestAccProviderFactories,
+		CheckDestroy:      testAccCheckLBV2ListenerDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccLBV2ListenerConfigTimeoutsDefault,
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckLBV2ListenerExists(resourceName, &listener),
+					resource.TestCheckResourceAttr(resourceName, "keep_alive_timeout", "60"),
+					resource.TestCheckResourceAttr(resourceName, "client_timeout", "60"),
+					resource.TestCheckResourceAttr(resourceName, "member_timeout", "60"),
+				),
+			},
+			{
+				Config: testAccLBV2ListenerConfigTimeoutsUpdate,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "keep_alive_timeout", "120"),
+					resource.TestCheckResourceAttr(resourceName, "client_timeout", "90"),
+					resource.TestCheckResourceAttr(resourceName, "member_timeout", "300"),
+				),
+			},
+			{
+				ResourceName:      resourceName,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 func TestAccLBV2Listener_v3listener(t *testing.T) {
 	resourceName := "opentelekomcloud_lb_listener_v2.listener_1"
 	resourceNameV3 := "opentelekomcloud_lb_listener_v3.listener_2"
@@ -381,6 +423,42 @@ resource "opentelekomcloud_lb_listener_v2" "listener_1" {
   }
 }
 `, common.DataSourceSubnet)
+	testAccLBV2ListenerConfigTimeoutsDefault = fmt.Sprintf(`
+%s
+
+resource "opentelekomcloud_lb_loadbalancer_v2" "loadbalancer_1" {
+  name          = "loadbalancer_1"
+  vip_subnet_id = data.opentelekomcloud_vpc_subnet_v1.shared_subnet.subnet_id
+}
+
+resource "opentelekomcloud_lb_listener_v2" "listener_1" {
+  name            = "listener_1"
+  protocol        = "HTTP"
+  protocol_port   = 8080
+  loadbalancer_id = opentelekomcloud_lb_loadbalancer_v2.loadbalancer_1.id
+}
+`, common.DataSourceSubnet)
+
+	testAccLBV2ListenerConfigTimeoutsUpdate = fmt.Sprintf(`
+%s
+
+resource "opentelekomcloud_lb_loadbalancer_v2" "loadbalancer_1" {
+  name          = "loadbalancer_1"
+  vip_subnet_id = data.opentelekomcloud_vpc_subnet_v1.shared_subnet.subnet_id
+}
+
+resource "opentelekomcloud_lb_listener_v2" "listener_1" {
+  name            = "listener_1"
+  protocol        = "HTTP"
+  protocol_port   = 8080
+  loadbalancer_id = opentelekomcloud_lb_loadbalancer_v2.loadbalancer_1.id
+
+  keep_alive_timeout = 120
+  client_timeout     = 90
+  member_timeout     = 300
+}
+`, common.DataSourceSubnet)
+
 	testAccLBV2ListenerConfigHTTP2 = fmt.Sprintf(`
 %s
 

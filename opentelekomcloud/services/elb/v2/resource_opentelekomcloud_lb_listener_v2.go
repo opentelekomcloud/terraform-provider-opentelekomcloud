@@ -115,6 +115,24 @@ func ResourceListenerV2() *schema.Resource {
 				Optional: true,
 				Computed: true,
 			},
+			"keep_alive_timeout": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 4000),
+			},
+			"client_timeout": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 300),
+			},
+			"member_timeout": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 300),
+			},
 			"admin_state_up": {
 				Type:     schema.TypeBool,
 				Default:  true,
@@ -226,6 +244,10 @@ func resourceListenerV2Create(ctx context.Context, d *schema.ResourceData, meta 
 
 	if err := updateIpGroup(d, config, "create"); err != nil {
 		return fmterr.Errorf("error updating ELB v2 Listener `ip_group`: %w", err)
+	}
+
+	if err := updateListenerTimeouts(d, config); err != nil {
+		return fmterr.Errorf("error updating ELB v2 Listener timeouts: %w", err)
 	}
 
 	clientCtx := common.CtxWithClient(ctx, client, keyClient)
@@ -369,6 +391,10 @@ func resourceListenerV2Update(ctx context.Context, d *schema.ResourceData, meta 
 		}
 	}
 
+	if err := updateListenerTimeouts(d, config); err != nil {
+		return fmterr.Errorf("error updating ELB v2 Listener timeouts: %w", err)
+	}
+
 	clientCtx := common.CtxWithClient(ctx, client, keyClient)
 	return resourceListenerV2Read(clientCtx, d, meta)
 }
@@ -452,6 +478,9 @@ func readV3parameters(d *schema.ResourceData, config *cfg.Config) error {
 	mErr := multierror.Append(nil,
 		d.Set("transparent_client_ip_enable", listener.TransparentClientIP),
 		d.Set("ip_group", ipGroup),
+		d.Set("keep_alive_timeout", listener.KeepAliveTimeout),
+		d.Set("client_timeout", listener.ClientTimeout),
+		d.Set("member_timeout", listener.MemberTimeout),
 	)
 
 	if mErr.ErrorOrNil() != nil {
@@ -503,6 +532,33 @@ func updateIpGroup(d *schema.ResourceData, config *cfg.Config, action string) er
 	if err != nil {
 		return fmt.Errorf("unable to update Listener %s: %s", d.Id(), err)
 	}
+	return err
+}
+
+// updateListenerTimeouts uses v3 API, as v2 API can't set listener timeouts
+func updateListenerTimeouts(d *schema.ResourceData, config *cfg.Config) error {
+	if !d.HasChanges("keep_alive_timeout", "client_timeout", "member_timeout") {
+		return nil
+	}
+
+	var opts v3listeners.UpdateOpts
+	if d.HasChange("keep_alive_timeout") {
+		opts.KeepAliveTimeout = d.Get("keep_alive_timeout").(int)
+	}
+	if d.HasChange("client_timeout") {
+		opts.ClientTimeout = d.Get("client_timeout").(int)
+	}
+	if d.HasChange("member_timeout") {
+		opts.MemberTimeout = d.Get("member_timeout").(int)
+	}
+
+	client, err := elbV3Client(config, config.GetRegion(d))
+	if err != nil {
+		return fmt.Errorf(v3.ErrCreateClient, err)
+	}
+
+	log.Printf("[DEBUG] Updating listener %s with options: %#v", d.Id(), opts)
+	_, err = v3listeners.Update(client, d.Id(), opts)
 	return err
 }
 
