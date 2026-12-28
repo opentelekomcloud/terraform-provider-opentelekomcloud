@@ -1,4 +1,4 @@
 ---
 enhancements:
   - |
-    **[ELB]** Add ``keep_alive_timeout``, ``client_timeout`` and ``member_timeout`` arguments to ``resource/opentelekomcloud_lb_listener_v2``
+    **[ELB]** Add ``keep_alive_timeout``, ``client_timeout`` and ``member_timeout`` arguments to ``resource/opentelekomcloud_lb_listener_v2`` (`#3687 <https://github.com/opentelekomcloud/terraform-provider-opentelekomcloud/pull/3687>`_)
